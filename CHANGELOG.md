@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-02, a Claude plugin that updates itself
+
+- The repo is also a Claude plugin (`.claude-plugin/plugin.json`), listed in the marketplace `mshmsh03/mshmsh-skills`. Added there in the Claude app with Sync automatically on, the skill updates itself on every change to main, with no zip to upload; in Claude Code it updates with the marketplace's auto-update. The plugin file sets no version on purpose: each commit is then a new version, so every change reaches people. The zip and `npx skills add` still work.
+
 ## 2026-12-02, long paragraphs as bullets and a shorter description
 
 - **Steps 4 to 7 of SKILL.md are bullets now.** The voice step was one paragraph of 2,416 characters; the longest line is now 722. The engine choice and the interview's "just make it" rules are bullets too. No fact, command or number changed: a script compared every `code` span and every number before and after.
