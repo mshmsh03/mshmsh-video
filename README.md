@@ -14,7 +14,18 @@ If you want to keep editing the video yourself afterwards without code, it can b
 
 ## Install
 
-**Claude Code** (on your own computer: everything works there)
+**Claude app, updating itself:** go to Customize > Plugins > Add > Add marketplace, enter `mshmsh03/mshmsh-skills`, turn on Sync automatically, and install mshmsh-video from it. Every new version arrives by itself. It shows up as `mshmsh-video:mshmsh-video`. If you uploaded the zip before, delete that copy so the skill doesn't load twice.
+
+**Claude Code, as a plugin that updates itself:**
+
+```bash
+claude plugin marketplace add mshmsh03/mshmsh-skills
+claude plugin install mshmsh-video@mshmsh-skills
+```
+
+Then turn on updates once: type `/plugin`, open the Marketplaces tab, pick mshmsh-skills and turn auto-update on (it is off by default for marketplaces outside Anthropic's). Without it, `claude plugin update mshmsh-video@mshmsh-skills` gets the newest version. Use the plugin or the plain skill below, not both.
+
+**Claude Code, as a plain skill** (on your own computer: everything works there)
 
 ```bash
 npx skills add mshmsh03/mshmsh-video
@@ -22,7 +33,7 @@ npx skills add mshmsh03/mshmsh-video
 
 Restart Claude Code, then type `/mshmsh-video`, or just ask it for a video. By hand instead: download this repo and put the folder at `C:\Users\<you>\.claude\skills\mshmsh-video` (Windows) or `~/.claude/skills/mshmsh-video` (macOS, Linux).
 
-**Claude app** (claude.ai or the desktop app)
+**Claude app, by hand** (claude.ai or the desktop app)
 
 1. Download [mshmsh-video.zip](https://github.com/mshmsh03/mshmsh-video/releases/download/latest/mshmsh-video.zip). It is rebuilt every time this repo changes.
 2. Upload it in the app's skill settings.
@@ -106,8 +117,9 @@ The author's own example video (with real people in it) is not published. Use `a
 
 ## Update
 
-- Claude Code: run the install command again, `npx skills add mshmsh03/mshmsh-video`; it replaces the old version. (`npx skills update` on its own only updates skills installed inside one project; for a skill installed for the whole computer it's `npx skills update -g`.)
-- Claude app: download [mshmsh-video.zip](https://github.com/mshmsh03/mshmsh-video/releases/download/latest/mshmsh-video.zip) again and upload it in place of the old one. The app takes at most 200 files, so the zip is a lighter copy: it plans every kind of video, but the HyperFrames scripts, sounds and fonts and the test cases are left out (they only run in Claude Code).
+- Installed from the marketplace `mshmsh03/mshmsh-skills`: nothing to do in the Claude app when Sync automatically is on. In Claude Code, auto-update (turned on once in `/plugin`) brings it, or run `claude plugin update mshmsh-video@mshmsh-skills`.
+- Claude Code, plain skill: run the install command again, `npx skills add mshmsh03/mshmsh-video`; it replaces the old version. (`npx skills update` on its own only updates skills installed inside one project; for a skill installed for the whole computer it's `npx skills update -g`.)
+- Claude app, by hand: download [mshmsh-video.zip](https://github.com/mshmsh03/mshmsh-video/releases/download/latest/mshmsh-video.zip) again and upload it in place of the old one. The app takes at most 200 files, so the zip is a lighter copy: it plans every kind of video, but the HyperFrames scripts, sounds and fonts and the test cases are left out (they only run in Claude Code).
 - **Had it as video-xoshaka?** That's this skill's old name. Install it under the new name as above, then remove the old copy so the two don't compete: in Claude Code, `npx skills remove video-xoshaka -g` (or delete the `video-xoshaka` folder in `.claude/skills`); in the Claude app, delete the video-xoshaka skill after uploading mshmsh-video.zip. The voice models it already downloaded are reused.
 
 What changed is in [CHANGELOG.md](CHANGELOG.md).
