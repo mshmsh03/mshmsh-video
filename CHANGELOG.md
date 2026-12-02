@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-02, long paragraphs as bullets and a shorter description
+
+- **Steps 4 to 7 of SKILL.md are bullets now.** The voice step was one paragraph of 2,416 characters; the longest line is now 722. The engine choice and the interview's "just make it" rules are bullets too. No fact, command or number changed: a script compared every `code` span and every number before and after.
+- **A shorter description:** 749 characters, down from 1,012 of the 1,024 allowed. It keeps the kinds of video, the formats and the old name, adds "reel" and "advert", and leaves the working details (storylines, the design file) to SKILL.md.
+
 ## 2026-11-28, three fixes from the first video made with the all-in-one skill
 
 - **Setup keeps a `public/` folder that is already there.** The interview has the person's photos put in `public/photos` before the project exists, and `setup-project.mjs` then refused the folder ("already has public but no package.json"). The blank project now moves in around it, and a file of the person's is never replaced.

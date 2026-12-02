@@ -1,6 +1,6 @@
 ---
 name: mshmsh-video
-description: Plan, script, build and deliver any video in Remotion (or HyperFrames when the person wants to edit it themselves afterwards), all in one skill, with an AI narrator, word-synced captions, the person's own footage, photos and screenshots, real royalty-free music and sound design, three storyline pitches, a numbers-not-adjectives design file, and a frame-by-frame review before delivery. Covers personal stories (funny or sincere), product promos and launches, explainers, tutorials, recaps, announcements, music videos, number and data stories, pull-request videos, talking heads with cards, 3D and character shorts, vertical (Reels, TikTok, Shorts, WhatsApp Status) or landscape, plus maps and 3D flights, screen recordings of real apps, rebuilding a video as an editable project and exports to an editor timeline. Use whenever someone wants a video made, improved or re-cut, or says mshmsh-video (or its old name, video-xoshaka), even if they don't mention Remotion, HyperFrames, narration, captions or music.
+description: Plan, script, build and deliver any video in code (Remotion, or HyperFrames when the person will edit it themselves afterwards), with an AI narrator, word-synced captions, the person's own footage, photos and screenshots, real royalty-free music and a frame-by-frame review before delivery. Covers personal stories, product promos, launches and adverts, explainers, tutorials, recaps, announcements, music videos, data stories and screen recordings of real apps, vertical (Reels, TikTok, Shorts, WhatsApp Status) or landscape. Use whenever someone wants a video, reel or advert made, improved, shortened or re-cut, or says mshmsh-video (or its old name, video-xoshaka), even if they don't mention Remotion, HyperFrames, narration, captions or music.
 ---
 
 # mshmsh-video
@@ -68,7 +68,9 @@ The person's answers decide what you build, so ask before doing anything else. F
 5. **Language:** if the video isn't only English, ask which language and check the voice and the text rendering support it (brief.md, "Language and right-to-left text").
 6. **Recap and confirm:** restate the brief as a short list in their words, ask "Anything to change?", then save it as `brief.md` in the project root.
 
-Skip anything the person already said, recommend a default for each question, adapt the options to the style, and ask only what you need. If they say "just make it", ask round 1 only, list your assumptions in the recap, and still leave the voice, who may be named or shown, and what is private for them to decide. Create `public/photos/` and tell them the file names: `me` plus one per person in the story. Video clips and GIFs work too.
+- Skip anything the person already said, recommend a default for each question, adapt the options to the style, and ask only what you need.
+- If they say "just make it", ask round 1 only, list your assumptions in the recap, and still leave the voice, who may be named or shown, and what is private for them to decide.
+- Create `public/photos/` and tell them the file names: `me` plus one per person in the story. Video clips and GIFs work too.
 
 **A brand kit answers half the interview.** For a business or a repeat client, look for its `brand.json` first (updates.md, "Brand kits"): its colours, fonts, logo, handle, call to action, voice and music mood are already decided, so confirm them in the recap instead of asking again. After the first video for a new brand, offer once to save one.
 
@@ -76,7 +78,12 @@ Skip anything the person already said, recommend a default for each question, ad
 
 If they gave a story ("X told me to buy it, I did it with my friend Y") or a message ("launch our new menu"), that is the spine. Everything else comes from their material.
 
-**The engine.** Build in Remotion unless the person asks for HyperFrames, someone who doesn't code will keep editing the video afterwards (its Studio and desktop app are built for that; for a person who can run a Node project, Remotion's Studio form also works: production.md, "Text someone else will edit later"), or the video is mostly a captured website or a ready-made HyperFrames block (hyperframes.md). Record it as `Engine:` in the recap. The rest of this workflow is the same in both. For a business with more than three people, Remotion needs a paid company licence (remotion.dev/license); HyperFrames is Apache-2.0. Say so in the recap when it applies.
+**The engine.** Build in Remotion unless one of these is true:
+- the person asks for HyperFrames
+- someone who doesn't code will keep editing the video afterwards (its Studio and desktop app are built for that; for a person who can run a Node project, Remotion's Studio form also works: production.md, "Text someone else will edit later")
+- the video is mostly a captured website or a ready-made HyperFrames block (hyperframes.md)
+
+Record it as `Engine:` in the recap. The rest of this workflow is the same in both. For a business with more than three people, Remotion needs a paid company licence (remotion.dev/license); HyperFrames is Apache-2.0. Say so in the recap when it applies.
 
 ### 2. Gather material
 
@@ -98,21 +105,72 @@ If they gave a story ("X told me to buy it, I did it with my friend Y") or a mes
 
 ### 4. Voice
 
-Skip this step for a no-narration video: then large titles carry the words and the music sets the scene lengths (production.md, "No narration: the music is the clock"), so pick the track before building. Otherwise don't wait on it: build against `make-voice.mjs --draft` timings while the person listens. Generate samples with `scripts/voice-samples.mjs "<a line from the script>" --voices kokoro,supertonic,pocket` for English (for Arabic `supertonic,edge-ar`; for Sorani Kurdish `gemini` plus the F5 demo files; add `gemini` to any of them when the person has a free Gemini key; toolbox.md, "Voice"). It writes one file, `out/voice-samples/all.mp3`, in which each voice says its number, and `list.txt` with what each voice may be used for: for client or paid work, offer only the voices whose line allows it. Send the file and let the person pick by ear, by number. Keep `speed` at 1.0 unless they ask for faster: a sped-up voice sounds rushed. To narrate in the person's own voice without recording every line, record 10 to 20 s of them talking and use `pocket:<that file>` (English only; copy only their own voice, or one they have permission to use). Before speaking a Kokoro voice, run `scripts/pronounce.mjs`: every name, brand and odd word is shown as the voice will say it, and a wrong one gets a spelling in `say` that `pronounce.mjs "a" "b"` confirms. Then run `scripts/make-voice.mjs`. It prints each scene's length and a "breaks" alignment line (or "words timed by Edge" for an Edge voice). Print the word timings and check that no word spans over a second (production.md, "Pitfalls"). A `gemini:` voice on the free tier is the exception: it allows about ten speech requests a day and make-voice spends one a scene, so past a few scenes speak the whole script in one request with `scripts/gemini-take.mjs`, cut it per scene with `scripts/split-take.mjs`, and set `"voice": "recorded"` and `"clean": false` (toolbox.md, "Gemini"). For the person's own recording (or audio from ElevenLabs or HeyGen), set `"voice": "recorded"` and put one file per scene in `out/voice-raw/<id>.wav` (a phone recording is fine); make-voice takes the background noise out first, trims and levels it, and times English lines word by word from a transcript (other languages from the pauses). It is also the free route for client work in Sorani, which has no free AI voice that allows it. Other voice sources are in toolbox.md.
+Skip this step for a no-narration video: then large titles carry the words and the music sets the scene lengths (production.md, "No narration: the music is the clock"), so pick the track before building. Otherwise don't wait on it: build against `make-voice.mjs --draft` timings while the person listens.
+
+**Let the person pick by ear:**
+- Generate samples with `scripts/voice-samples.mjs "<a line from the script>" --voices kokoro,supertonic,pocket` for English. For Arabic use `supertonic,edge-ar`; for Sorani Kurdish, `gemini` plus the F5 demo files. Add `gemini` to any of them when the person has a free Gemini key (toolbox.md, "Voice").
+- It writes one file, `out/voice-samples/all.mp3`, in which each voice says its number, and `list.txt` with what each voice may be used for. For client or paid work, offer only the voices whose line allows it.
+- Send the file and let the person pick by ear, by number.
+- Keep `speed` at 1.0 unless they ask for faster: a sped-up voice sounds rushed.
+- To narrate in the person's own voice without recording every line, record 10 to 20 s of them talking and use `pocket:<that file>` (English only; copy only their own voice, or one they have permission to use).
+
+**Speak the script:**
+- Before speaking a Kokoro voice, run `scripts/pronounce.mjs`: every name, brand and odd word is shown as the voice will say it, and a wrong one gets a spelling in `say` that `pronounce.mjs "a" "b"` confirms.
+- Then run `scripts/make-voice.mjs`. It prints each scene's length and a "breaks" alignment line (or "words timed by Edge" for an Edge voice).
+- Print the word timings and check that no word spans over a second (production.md, "Pitfalls").
+
+**The exceptions:**
+- **A `gemini:` voice on the free tier** allows about ten speech requests a day, and make-voice spends one a scene. Past a few scenes, speak the whole script in one request with `scripts/gemini-take.mjs`, cut it per scene with `scripts/split-take.mjs`, and set `"voice": "recorded"` and `"clean": false` (toolbox.md, "Gemini").
+- **The person's own recording** (or audio from ElevenLabs or HeyGen): set `"voice": "recorded"` and put one file per scene in `out/voice-raw/<id>.wav` (a phone recording is fine). make-voice takes the background noise out first, trims and levels it, and times English lines word by word from a transcript (other languages from the pauses). It is also the free route for client work in Sorani, which has no free AI voice that allows it.
+- Other voice sources are in toolbox.md.
 
 ### 5. Open the preview early
 
-Right after the script gate, run `setup-project.mjs` in the project folder (it reads `design.md` and `STORYBOARD.md` and ends with draft timings), start Remotion Studio (`npx remotion studio`; for HyperFrames, `hf preview`) and open the preview. Every scene not built yet plays as a placeholder with its `board` line and the real captions, so the person watches the whole video as an animatic and can judge its length and pace before a single scene exists, then sees each one arrive. When the person can't open the Studio (on a phone, in a remote session), send a `render.mjs --draft` file instead. Render a full MP4 when they ask for the file or when delivering a video to post; while they are still iterating, the preview is the deliverable.
+- Right after the script gate, run `setup-project.mjs` in the project folder (it reads `design.md` and `STORYBOARD.md` and ends with draft timings), start Remotion Studio (`npx remotion studio`; for HyperFrames, `hf preview`) and open the preview.
+- Every scene not built yet plays as a placeholder with its `board` line and the real captions, so the person watches the whole video as an animatic and can judge its length and pace before a single scene exists, then sees each one arrive.
+- When the person can't open the Studio (on a phone, in a remote session), send a `render.mjs --draft` file instead.
+- Render a full MP4 when they ask for the file or when delivering a video to post; while they are still iterating, the preview is the deliverable.
 
 ### 6. Build
 
-Write each scene into `src/story/scenes.tsx`, one entry per scene id, usually a `BeatScene` with visuals. The timeline (`StoryVideo.tsx`) builds itself from `story.json`: order, transitions (`enter`), the music bed, its ducking under the voice and its silences, and a rotating whoosh on slides and wipes, so you don't edit it. Positions come from `useLayout()`, which knows the format and the platform's safe zones. The shared pieces (production.md, "Components cheat sheet"): `Title` (several entrances, safe for Kurdish), `EndCard` (the real logo carried in, then the call to action), `PhotoFill` (a slow push, or the reaction slam and shake), `PhotoCard`, `Laptop`/`Phone` with `Shot` and `ShotVideo`, `Cursor` (a big cursor whose click causes the next thing), `Stamp`, `Counter`, `Terminal`, `Emoji` (an animated emoji that pops in like a sticker; `free-emoji.mjs get <name>` first), `CutClip` (a talking clip with its pauses cut, from `cut-silence.mjs`), `Sfx` (skips a missing file instead of failing the render) and the moves in `motion.ts`. Time every visual to a word with `wordAt(...)`. Fade between scenes that share a look, slide at chapter changes, and carry the eye into any new world with an object on screen. Move things the way motion.md says: eases by job, one hero move per shot, titles dead still once they land, varied entrances, 3 to 5 kinds of transition each with a cause. Set the composition size from the chosen format. Build from `STORYBOARD.md` and `design.md`, not from memory. Up to about six short scenes, build them yourself; beyond that, give each subagent two or three scenes and start them all at once (storyboard-and-gates.md), then assemble and check the seams yourself. For Remotion itself (an API, an effect, a map, a render flag), open `references/remotion/INDEX.md` and the one file it points to. If the person edited code outside the chat, don't overwrite it; assume it was intentional or ask.
+**Where things go:**
+- Write each scene into `src/story/scenes.tsx`, one entry per scene id, usually a `BeatScene` with visuals.
+- The timeline (`StoryVideo.tsx`) builds itself from `story.json`: order, transitions (`enter`), the music bed, its ducking under the voice and its silences, and a rotating whoosh on slides and wipes, so you don't edit it.
+- Positions come from `useLayout()`, which knows the format and the platform's safe zones. Set the composition size from the chosen format.
+- Build from `STORYBOARD.md` and `design.md`, not from memory.
 
-For a HyperFrames build, follow hyperframes.md, "Building a video in HyperFrames" (it starts with the bundled `hyperframes/hyperframes/GUIDE.md`); the voice, captions and music carry across from this pipeline.
+**The shared pieces** (production.md, "Components cheat sheet"):
+- `Title`: several entrances, safe for Kurdish
+- `EndCard`: the real logo carried in, then the call to action
+- `PhotoFill`: a slow push, or the reaction slam and shake
+- `PhotoCard`
+- `Laptop`/`Phone` with `Shot` and `ShotVideo`
+- `Cursor`: a big cursor whose click causes the next thing
+- `Stamp`, `Counter`, `Terminal`
+- `Emoji`: an animated emoji that pops in like a sticker (`free-emoji.mjs get <name>` first)
+- `CutClip`: a talking clip with its pauses cut, from `cut-silence.mjs`
+- `Sfx`: skips a missing file instead of failing the render
+- the moves in `motion.ts`
+
+**Timing and motion:**
+- Time every visual to a word with `wordAt(...)`.
+- Fade between scenes that share a look, slide at chapter changes, and carry the eye into any new world with an object on screen.
+- Move things the way motion.md says: eases by job, one hero move per shot, titles dead still once they land, varied entrances, 3 to 5 kinds of transition each with a cause.
+
+**While you work:**
+- Up to about six short scenes, build them yourself; beyond that, give each subagent two or three scenes and start them all at once (storyboard-and-gates.md), then assemble and check the seams yourself.
+- For Remotion itself (an API, an effect, a map, a render flag), open `references/remotion/INDEX.md` and the one file it points to.
+- If the person edited code outside the chat, don't overwrite it; assume it was intentional or ask.
+- For a HyperFrames build, follow hyperframes.md, "Building a video in HyperFrames" (it starts with the bundled `hyperframes/hyperframes/GUIDE.md`); the voice, captions and music carry across from this pipeline.
 
 ### 7. Music and sound
 
-Use real music (music.md), at the mood the style calls for (styles.md), searched by feel and tempo. The quickest is the free library: `scripts/free-music.mjs preview <moods>` makes one numbered file of the matching public-domain tracks (44 of them) for the person to pick from, and `get <id>` saves it and prints the settings; it works everywhere, client work included. Recorded clicks, pops, dings and errors come from `scripts/free-sfx.mjs` the same way. For more choice, use the bundled media-use with the HeyGen CLI, get the person signed in, search a few moods, download a main track plus two alternatives, measure it, set `MUSIC_GAIN`, start it at its strongest section (`hf audio --only sections`), and plan around the track's natural ending. Sound effects only on visible actions, each with its cause on screen, its peak one frame after the picture, two or three takes of a repeated sound (music.md, "Sound design").
+Use real music (music.md), at the mood the style calls for (styles.md), searched by feel and tempo.
+
+- **The quickest is the free library:** `scripts/free-music.mjs preview <moods>` makes one numbered file of the matching public-domain tracks (44 of them) for the person to pick from, and `get <id>` saves it and prints the settings. It works everywhere, client work included.
+- **Recorded clicks, pops, dings and errors** come from `scripts/free-sfx.mjs` the same way.
+- **For more choice,** use the bundled media-use with the HeyGen CLI: get the person signed in, search a few moods, download a main track plus two alternatives, measure it, set `MUSIC_GAIN`, start it at its strongest section (`hf audio --only sections`), and plan around the track's natural ending.
+- **Sound effects only on visible actions,** each with its cause on screen, its peak one frame after the picture, two or three takes of a repeated sound (music.md, "Sound design").
 
 ### 8. Review, then get approval to render
 
