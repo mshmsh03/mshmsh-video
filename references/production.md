@@ -327,6 +327,14 @@ You can't hear the video, so measure it and look at frames:
   check `make-voice.mjs`'s "x/y breaks" line and rephrase. Long Sorani words
   («وردەکارییەکان», 13 letters) really do take a second or a little more; if
   every break matched, that is fine.
+- **A scene without `<Narration>` is silent.** Each scene's voice plays from
+  its `<Narration id="…" />`, so a scene written from scratch without one
+  renders with the music alone, and the loudness still passes (2026-12-06: a
+  narrated video whose own scene components had no `<Narration>`; check-audio
+  showed the lines 4 dB quieter than the gaps). review-check now fails a render
+  whose narration isn't heard. A scene that shows its words its own way keeps
+  `<Narration id="…" showCaptions={false} />`; a whole cut without subtitles
+  sets `"captions": false` in its `story.json` (updates.md).
 - **`remotion render --frames` fails** with `EINVAL ... write` from
   `inline-audio-mixing` once there is scene audio. `--muted` doesn't help.
   Use `stills.mjs`, which bundles and then runs `remotion still`.

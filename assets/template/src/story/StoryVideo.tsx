@@ -28,6 +28,7 @@ import { IS_DRAFT_VOICE, STORY_VOICE, wordAt } from "./voice";
 //     gain:   10 ** ((-24 - trackRmsDb) / 20), about -24 dBFS between lines (music.md)
 //     duck:   how far it dips under the narrator (0.6 is about 8 dB)
 //     offset: seconds into the track to start from, its strongest section (hf audio --only sections)
+//   "captions": false — no captions anywhere in this cut (a version without subtitles); the voice still plays
 //   per scene:
 //     "enter": "fade" (default) | "slide" | "wipe" | "cut" — the transition into it.
 //              slide and wipe get a whoosh; a cut has no overlap. Change it, then re-run make-voice.
