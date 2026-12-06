@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-06, later-starting cuts, captions off, and a check for a silent narrator
+
+- **A check for a narrator nobody hears.** A narrated video whose scenes were written from scratch without `<Narration>` rendered with the music alone, and every check passed: the loudness was fine without the voice. `review-check.mjs` now compares the narrated stretches of the render with the gaps between lines and fails (P0) when the lines aren't at least 3 dB louder. Tested on that render (lines -23.2 dBFS, gaps -19.1: a P0) and on the fixed one (no note). `production.md`, "Pitfalls", has the cause.
+- **The same video, starting later.** `scripts/cut-from.mjs <first scene> src/<cut> [--to <last scene>]` makes a second cut from one scene to the end (or to another scene) without speaking it again: a copy of the story folder the first time, then the cut's own `story.json` and `voice.json` with every time counted again from 0, the music starting on its first scene, and the `Root.tsx` lines and checks printed. `updates.md` covers "start at 0:20" when 0:20 is mid-sentence (start at that scene or the next, and say so) and frame 0 as the new thumbnail. It gave the same files as a cut made by hand on a real video.
+- **Captions off for a whole cut.** `"captions": false` in a cut's `story.json` hides every caption in it, for a version without subtitles; the voice still plays.
+- Tests for cut-from (`.github/tests/cut-from.test.mjs`).
+
 ## 2026-12-02, a Claude plugin that updates itself
 
 - The repo is also a Claude plugin (`.claude-plugin/plugin.json`), listed in the marketplace `mshmsh03/mshmsh-skills`. Added there in the Claude app with Sync automatically on, the skill updates itself on every change to main, with no zip to upload; in Claude Code it updates with the marketplace's auto-update. The plugin file sets no version on purpose: each commit is then a new version, so every change reaches people. The zip and `npx skills add` still work.

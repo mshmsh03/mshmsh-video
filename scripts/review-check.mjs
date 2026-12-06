@@ -6,14 +6,15 @@
 //
 // Without a video it checks the script, the timings and the code; with one it
 // also checks the rendered file: an empty first frame, black or frozen
-// stretches, silence, loudness and true peak, and that the length and size
-// match. It prints notes in the review format, P0 first
+// stretches, silence, narration that isn't heard, loudness and true peak, and
+// that the length and size match. It prints notes in the review format, P0 first
 // (`t=4.2s · where · problem → change`), writes out/review-check.md, and exits
 // with 1 when a P0 is open. A note is a question, not a rule: fix it, or keep
 // it on purpose and say why in REVIEW.md.
 
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 
 const argv = process.argv.slice(2);
@@ -299,6 +300,50 @@ if (video) {
           else if (lufs < -16.5 || lufs > -12.5) note("P2", "sound", `${lufs} LUFS (social apps play about -14)`, `node scripts/master-audio.mjs ${video}`);
         }
         if (!Number.isNaN(peak) && peak > -1) note("P1", "sound", `true peak ${peak} dBTP clips on some phones`, `node scripts/master-audio.mjs ${video}`);
+        // Narration that isn't heard. Each scene's voice plays from its
+        // <Narration>, so a scene built without one renders the music alone,
+        // and the loudness above still passes (found on a narrated video whose
+        // custom scenes had no <Narration>). With the voice in, the narrated
+        // stretches are the loud part: compare them with the gaps between lines.
+        const spoken = voice && !voice.draft ? (voice.scenes ?? []).filter((s) => s.src && s.voiceSeconds > 0.6) : [];
+        if (spoken.length) {
+          const pcm = join(tmpdir(), `review-check-${process.pid}.raw`);
+          ff(["-y", "-i", video, "-vn", "-ac", "1", "-ar", "8000", "-f", "s16le", pcm]);
+          if (existsSync(pcm)) {
+            const raw = readFileSync(pcm);
+            rmSync(pcm, { force: true });
+            const count = Math.floor(raw.length / 2);
+            const level = (ranges) => {
+              let sum = 0;
+              let n = 0;
+              for (const [a, z] of ranges) {
+                for (let i = Math.max(0, Math.floor(a * 8000)); i < Math.min(count, Math.floor(z * 8000)); i++) {
+                  const v = raw.readInt16LE(i * 2) / 32768;
+                  sum += v * v;
+                  n++;
+                }
+              }
+              return n > 8000 ? 10 * Math.log10(sum / n + 1e-12) : null;
+            };
+            const lines = spoken.map((s) => {
+              const from = (s.startSeconds ?? 0) + (s.voiceFrom ?? 0) / voice.fps;
+              return [from + 0.2, from + s.voiceSeconds - 0.2];
+            });
+            const gaps = [];
+            for (let i = 0; i < lines.length - 1; i++) {
+              const a = lines[i][1] + 0.45;
+              const z = lines[i + 1][0] - 0.45;
+              if (z - a > 0.3) gaps.push([a, z]);
+            }
+            const said = level(lines);
+            const between = level(gaps);
+            if (said !== null && between !== null && said - between < 3) {
+              note("P0", "sound", `the narration isn't heard: the lines measure ${said.toFixed(1)} dBFS and the gaps between them ${between.toFixed(1)} dBFS`, "every narrated scene must render <Narration id=\"…\" /> (production.md, \"Pitfalls\"); then render again");
+            } else if (said !== null && between === null && said < -45) {
+              note("P0", "sound", `the narration isn't heard: the lines measure ${said.toFixed(1)} dBFS`, "every narrated scene must render <Narration id=\"…\" /> (production.md, \"Pitfalls\"); then render again");
+            }
+          }
+        }
         const quiet = ff(["-i", video, "-af", "silencedetect=n=-45dB:d=2.5", "-vn", "-f", "null", "-"]);
         for (const m of quiet.matchAll(/silence_start: ([\d.]+)[\s\S]*?silence_duration: ([\d.]+)/g)) {
           note("P2", "sound", `silent for ${Number(m[2]).toFixed(1)} s`, "fine if it's a planned silence; otherwise bring the bed back", Number(m[1]));

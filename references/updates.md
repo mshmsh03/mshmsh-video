@@ -26,6 +26,8 @@ Change the earliest file the request touches, then everything after it (storyboa
 | A word, a name, a price, a date | `story.json` (and `brief.md` when it's a fact) | `make-voice.mjs` re-speaks only that scene; `review-check.mjs`; stills of that scene and its seams |
 | A wrong fact in the narration after delivery | the same, plus the source | for a Sorani F5 voice, re-speak only the changed scenes into a new raw folder (toolbox.md, "Correcting a few lines later") |
 | A shorter cut (15 s from 60 s) | a new cut (below) with its own `story.json` | keep the hook, the one thing, the payoff and the end card; drop the middle beats, never squeeze them; one idea a scene still holds |
+| Start later, or without the intro ("start at 0:20") | `node scripts/cut-from.mjs <first scene> src/<cut>` (below) | nothing is spoken again; a time that lands mid-sentence moves to the start of that scene or the next, and say so; frame 0 is the new thumbnail, so a scene that animates in from the one before gets a settled start in the cut's copy; the music starts from its beginning |
+| Without subtitles | `"captions": false` in that cut's `story.json` | the voice still plays; words the scenes draw themselves (titles, bubbles, the end card) stay unless the person asks |
 | Another format (9:16 to 16:9, or 4:5) | a new composition in `Root.tsx` with its size and platform | shared components reposition themselves (`useLayout()`); positions typed into a scene don't, so check every scene in both review sheets; landscape layouts are rebuilt, not stretched (styles.md, "Formats and safe zones") |
 | Another language | a new cut with its own `story.json`, voice and `"direction": "rtl"` for Kurdish or Arabic | a script font (`setup-project.mjs --script sorani` writes one; production.md lists fonts with ڕ ڵ ە ۆ ێ); the voice by ear (toolbox.md); a native speaker reads the final text |
 | Next month's offer, edited by their staff | the editable fields (production.md, "Text someone else will edit later") | test the longest and the empty text in the review sheets |
@@ -35,7 +37,9 @@ Change the earliest file the request touches, then everything after it (storyboa
 
 ## A second cut in the same project
 
-A second cut (a short version, a landscape version, a language) gets its own copy of the story folder and its own composition, so the two never share timings:
+A second cut (a short version, a landscape version, a language) gets its own copy of the story folder and its own composition, so the two never share timings.
+
+A cut that only starts later or ends sooner, with the same words, needs no new voice: `node scripts/cut-from.mjs <first scene> src/<cut> [--to <last scene>]` copies `src/story/` to `src/<cut>/` the first time, writes the cut's `story.json` and `voice.json` with every time counted again from 0 (the voice files are shared), starts the music on the cut's first scene, and prints the `Root.tsx` lines and the check commands: then steps 4 to 6 below. Run it again after every make-voice of the first cut. Any other cut follows these steps:
 
 1. Copy `src/story/` to `src/<cut>/` (for example `src/short/`). Everything in it imports relatively, and `../layout` and `../theme` stay shared. Delete the copies of components the cut won't change if you like, and import those from `../story/` instead.
 2. Rewrite `src/<cut>/story.json` and `src/<cut>/scenes.tsx` for the cut.

@@ -12,7 +12,12 @@ import {
 import { useLayout } from "../layout";
 import { colors, headingFont } from "../theme";
 import { isRtl } from "./text";
+import story from "./story.json";
 import { sceneVoice, type SceneId } from "./voice";
+
+// story.json "captions": false turns every caption off in this cut, for a
+// version without subtitles; the voice still plays.
+const CAPTIONS = (story as { captions?: boolean }).captions !== false;
 
 type Word = { text: string; startMs: number; endMs: number };
 type Page = { words: Word[]; startMs: number; endMs: number };
@@ -145,7 +150,7 @@ export const Narration: React.FC<NarrationProps> = ({
           premountFor={fps}
         />
       ) : null}
-      {showCaptions && page ? (
+      {showCaptions && CAPTIONS && page ? (
         <Interactive.Div
           name="Captions"
           key={index}
