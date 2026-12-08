@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-08, the skill moved into skills/mshmsh-video/
+
+- The Claude app looks for a plugin's skills in `skills/<name>/`. Before, it installed the plugin but found no skill in it, so it couldn't be used there. Nothing in the skill changed.
+
 ## 2026-12-06, later-starting cuts, captions off, and a check for a silent narrator
 
 - **A check for a narrator nobody hears.** A narrated video whose scenes were written from scratch without `<Narration>` rendered with the music alone, and every check passed: the loudness was fine without the voice. `review-check.mjs` now compares the narrated stretches of the render with the gaps between lines and fails (P0) when the lines aren't at least 3 dB louder. Tested on that render (lines -23.2 dBFS, gaps -19.1: a P0) and on the fixed one (no note). `production.md`, "Pitfalls", has the cause.

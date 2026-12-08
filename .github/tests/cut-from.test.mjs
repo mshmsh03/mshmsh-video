@@ -13,7 +13,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
-const SCRIPT = fileURLToPath(new URL("../../scripts/cut-from.mjs", import.meta.url));
+const SCRIPT = fileURLToPath(new URL("../../skills/mshmsh-video/scripts/cut-from.mjs", import.meta.url));
 
 // A small narrated project: four scenes, a fade into b and d, a cut into c.
 const project = (t) => {

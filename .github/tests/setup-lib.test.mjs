@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import * as setup from "../../scripts/setup-lib.mjs";
+import * as setup from "../../skills/mshmsh-video/scripts/setup-lib.mjs";
 
 const { SORANI_FONTS, lacksSorani, moveScaffoldIn, scaffoldClash, subsetsFor } = setup;
 
@@ -117,7 +117,7 @@ test("the script font loads its Arabic letters, as before", () => {
 });
 
 test("the checked Sorani fonts are the ones production.md lists", () => {
-  const doc = readFileSync(new URL("../../references/production.md", import.meta.url), "utf8").replace(/\s+/g, " ");
+  const doc = readFileSync(new URL("../../skills/mshmsh-video/references/production.md", import.meta.url), "utf8").replace(/\s+/g, " ");
   const listed = doc.match(/these Google fonts have every Sorani letter: (.*?)\. Cairo/)?.[1];
   assert.ok(listed, "production.md no longer has the sentence that lists the fonts");
   const names = listed.replace(/\([^)]*\)/g, "").replace(/ and /g, ", ").split(",").map((name) => name.trim()).filter(Boolean);
