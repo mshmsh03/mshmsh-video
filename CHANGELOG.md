@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-08, notes written for everyone
+
+- `references/remotion/maps-3d.md` and `maps.md` no longer give map advice written for the author in Erbil. They now say what works without paid accounts for anyone. `hyperframes.md` drops a note about telemetry on the author's PC.
+- The "Related skills reviewed" notes (other video skills looked at, and notes about the author's PC) moved out of `references/toolbox.md` into `docs/related-skills-reviewed.md`. Claude read them every time it opened the toolbox, and they were only history.
+
 ## 2026-12-08, the skill moved into skills/mshmsh-video/
 
 - The Claude app looks for a plugin's skills in `skills/<name>/`. Before, it installed the plugin but found no skill in it, so it couldn't be used there. Nothing in the skill changed.
