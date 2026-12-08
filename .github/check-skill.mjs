@@ -7,6 +7,10 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 const problems = [];
 const read = (path) => readFileSync(path, "utf8").replace(/\r\n/g, "\n");
 
+// The skill lives in skills/mshmsh-video/, where the Claude app and the skills
+// CLI look for it. Every path below is relative to that folder.
+process.chdir("skills/mshmsh-video");
+
 const skill = read("SKILL.md");
 const front = skill.match(/^---\n([\s\S]*?)\n---\n/);
 if (!front) problems.push("SKILL.md: no front matter");
@@ -27,17 +31,18 @@ else {
 // and the Remotion reference files name their siblings as remotion/<file>.md
 // (relative to references/).
 const mdIn = (dir) => readdirSync(dir).filter((f) => f.endsWith(".md")).map((f) => `${dir}/${f}`);
-const docs = ["SKILL.md", "README.md", ...mdIn("references"), ...mdIn("references/remotion")];
+const docs = ["SKILL.md", "../../README.md", ...mdIn("references"), ...mdIn("references/remotion")];
 for (const doc of docs) {
-  const top = doc === "SKILL.md" || doc === "README.md";
+  const top = doc === "SKILL.md" || doc.endsWith("README.md");
   const pattern = top
-    ? /(?:^|[\s(])((?:scripts|references|assets\/template|hyperframes)\/[\w./-]*)/g
+    ? /(?:^|[\s(])((?:skills\/mshmsh-video\/)?(?:scripts|references|assets\/template|hyperframes)\/[\w./-]*)/g
     : /(?:^|[\s(])((?:scripts|assets\/template|hyperframes|remotion)\/[\w./-]*)/g;
   for (const [, span] of read(doc).matchAll(/`([^`\n]+)`/g)) {
     for (const [, path] of span.matchAll(pattern)) {
       const clean = path.replace(/[.,:;]+$/, "");
       if (span.includes(`${path}<`) || span.includes(`${path}*`)) continue; // a placeholder
-      const onDisk = clean.startsWith("remotion/") ? `references/${clean}` : clean;
+      const local = clean.replace(/^skills\/mshmsh-video\//, "");
+      const onDisk = local.startsWith("remotion/") ? `references/${local}` : local;
       if (!existsSync(onDisk)) problems.push(`${doc}: names ${clean}, which doesn't exist`);
     }
   }

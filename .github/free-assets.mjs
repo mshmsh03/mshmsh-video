@@ -1,4 +1,4 @@
-// Builds the "free-assets" release from scripts/free-assets.json, for the
+// Builds the "free-assets" release from skills/mshmsh-video/scripts/free-assets.json, for the
 // free-assets workflow. Run from the repo root on GitHub Actions (it needs the
 // gh CLI signed in through GH_TOKEN).
 //
@@ -16,7 +16,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, wri
 import { join, resolve } from "node:path";
 
 const [command, dir = "dist"] = process.argv.slice(2);
-const free = JSON.parse(readFileSync("scripts/free-assets.json", "utf8"));
+const free = JSON.parse(readFileSync("skills/mshmsh-video/scripts/free-assets.json", "utf8"));
 const mirrored = free.files.filter((f) => f.mirror !== false);
 const TAG = free.release.split("/").pop();
 const mb = (bytes) => `${(bytes / 1048576).toFixed(1)} MB`;

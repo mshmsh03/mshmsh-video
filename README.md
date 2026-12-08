@@ -31,7 +31,7 @@ Then turn on updates once: type `/plugin`, open the Marketplaces tab, pick mshms
 npx skills add mshmsh03/mshmsh-video
 ```
 
-Restart Claude Code, then type `/mshmsh-video`, or just ask it for a video. By hand instead: download this repo and put the folder at `C:\Users\<you>\.claude\skills\mshmsh-video` (Windows) or `~/.claude/skills/mshmsh-video` (macOS, Linux).
+Restart Claude Code, then type `/mshmsh-video`, or just ask it for a video. By hand instead: download this repo and put its `skills/mshmsh-video` folder at `C:\Users\<you>\.claude\skills\mshmsh-video` (Windows) or `~/.claude/skills/mshmsh-video` (macOS, Linux).
 
 **Claude app, by hand** (claude.ai or the desktop app)
 
@@ -103,12 +103,12 @@ If you installed any of those separately before (`hyperframes`, `hyperframes-cli
 
 | Path | What it is |
 | --- | --- |
-| `SKILL.md` | The skill: the workflow and principles |
-| `references/` | The interview, styles and safe zones, storylines and scripting and comedy, the design file and gates, motion, production notes, music and sound design, the review pass, coming back to a video and brand kits, HyperFrames, screen recordings, toolbox |
-| `references/remotion/` | Remotion itself, one file per topic, with an index |
-| `hyperframes/` | HeyGen's HyperFrames guides, scripts and assets (Apache-2.0, see `hyperframes/NOTICE.md`) |
-| `scripts/` | Project setup (look from the design file, fonts saved locally), a doctor check, storyboard-to-script sync, a pronunciation check, one numbered voice-samples file with what each voice may be used for, narration with word timings (Kokoro, Supertonic, Pocket TTS including a copy of your own voice, Gemini, Edge TTS, Sorani F5, your own recording cleaned and timed from a transcript, or draft timings with no voice), a whole script in one Gemini request cut per scene, noise removal, speech-to-text captions, pause cutting and photo cut-outs, the free music, sound-effect and animated-emoji libraries, beat-grid timing for videos without a narrator, HeyGen music search, stills and review contact sheets, the automatic review check (it also catches a narrator nobody hears), versioned renders, cuts that start later or end sooner without speaking again, audio check and loudness mastering |
-| `assets/template/` | Starter project: a timeline built from the script, layouts per format and platform, captions, placeholders, titles, end card, photo fill, photo card, device mockups with screenshots and screen recordings, cursor, stamp, terminal, counter, animated emoji, talking clips with the pauses cut, sound effects |
+| `skills/mshmsh-video/SKILL.md` | The skill: the workflow and principles |
+| `skills/mshmsh-video/references/` | The interview, styles and safe zones, storylines and scripting and comedy, the design file and gates, motion, production notes, music and sound design, the review pass, coming back to a video and brand kits, HyperFrames, screen recordings, toolbox |
+| `skills/mshmsh-video/references/remotion/` | Remotion itself, one file per topic, with an index |
+| `skills/mshmsh-video/hyperframes/` | HeyGen's HyperFrames guides, scripts and assets (Apache-2.0, see `hyperframes/NOTICE.md`) |
+| `skills/mshmsh-video/scripts/` | Project setup (look from the design file, fonts saved locally), a doctor check, storyboard-to-script sync, a pronunciation check, one numbered voice-samples file with what each voice may be used for, narration with word timings (Kokoro, Supertonic, Pocket TTS including a copy of your own voice, Gemini, Edge TTS, Sorani F5, your own recording cleaned and timed from a transcript, or draft timings with no voice), a whole script in one Gemini request cut per scene, noise removal, speech-to-text captions, pause cutting and photo cut-outs, the free music, sound-effect and animated-emoji libraries, beat-grid timing for videos without a narrator, HeyGen music search, stills and review contact sheets, the automatic review check (it also catches a narrator nobody hears), versioned renders, cuts that start later or end sooner without speaking again, audio check and loudness mastering |
+| `skills/mshmsh-video/assets/template/` | Starter project: a timeline built from the script, layouts per format and platform, captions, placeholders, titles, end card, photo fill, photo card, device mockups with screenshots and screen recordings, cursor, stamp, terminal, counter, animated emoji, talking clips with the pauses cut, sound effects |
 | `evals/` | Test cases for the skill (`claude plugin eval .` runs them) |
 | `CHANGELOG.md` | What changed, by date |
 | `.github/` | The checks and tests that run on every push, and the job that builds the release zip |

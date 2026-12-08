@@ -12,9 +12,9 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { GEMINI_MODEL, parseWav, writeWav } from "../../scripts/voice-engines.mjs";
+import { GEMINI_MODEL, parseWav, writeWav } from "../../skills/mshmsh-video/scripts/voice-engines.mjs";
 
-const SCRIPTS = fileURLToPath(new URL("../../scripts/", import.meta.url));
+const SCRIPTS = fileURLToPath(new URL("../../skills/mshmsh-video/scripts/", import.meta.url));
 const SR = 24000;
 const BREATH = 0.12 + 0.18; // the silence split-take keeps before and after a scene
 const PAUSE = "Leave a full second of silence between paragraphs";
