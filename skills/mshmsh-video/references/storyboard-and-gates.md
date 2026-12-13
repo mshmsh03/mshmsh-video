@@ -116,7 +116,7 @@ Stop and get a clear yes from the person at these points. Do not continue on sil
 
 1. **Brief** (end of the interview): "Anything to change?" Then save `brief.md`.
 1b. **Storyline** (only when the story is open; story-and-comedy.md, "Three storylines"): show the three, recommended first, and wait for a pick. A mix ("A's opening with C's middle") is one storyline.
-2. **Script and storyboard:** show the lines and the storyboard table. Changing words is cheap now and expensive later.
+2. **Script and storyboard:** show the lines and the storyboard table. Changing words is cheap now and expensive later. For a script in another language, put each line's meaning in English under it and ask the person to read the lines aloud the way they'd say them: a word that sounds translated, too formal or simply wrong is a one-line fix here and a new take after the voice.
 3. **Voice:** the person picks the narrator by ear from samples.
 4. **Preview:** show the Studio preview or the key stills. Ask what to change before rendering.
 5. **Final render and delivery:** render only after the preview is approved, or when the person explicitly asks for the file.

@@ -89,7 +89,7 @@ F5 voices (toolbox.md, "Voice" and "Sorani voices").
 | --- | --- |
 | `src/story/story.json` | the script: scenes (`text`/`say`, `lead`/`hold`, `enter`, `silence`, `board`), voice, speed, `music`, `direction`; for some voices `lang` (Supertonic), `voiceStyle` and `voiceModel` (Gemini) |
 | `scripts/make-voice.mjs` | TTS per scene (Kokoro; `supertonic:F2`, `pocket:alba` or `pocket:me.wav`, `gemini:Charon` through `voice-engines.mjs`; Edge for a voice like `ar-IQ-RanaNeural`; for `f5:studio-male`, the Sorani files from `tts/speak_story.py`; `--draft` for silent estimated timings) → `public/voice/<id>.wav` + `src/story/voice.json` (durations, word timings, each scene's overlap). Re-speaks only the scenes whose words, voice or speed changed; `--fresh` re-speaks all. |
-| `scripts/gemini-take.mjs`, `scripts/split-take.mjs` | a Gemini voice for the whole script in one request (the free tier allows about ten a day), kept in `out/voice-takes/`, then cut per scene into `out/voice-raw/<id>.wav` for `"voice": "recorded"` (toolbox.md, "Gemini") |
+| `scripts/gemini-take.mjs`, `scripts/split-take.mjs` | the whole script as one take, from a Gemini request (the free tier allows about ten a day) or a voice website's download, kept in `out/voice-takes/`, then cut per scene into `out/voice-raw/<id>.wav` for `"voice": "recorded"` (toolbox.md, "Gemini" and the ElevenLabs row) |
 | `src/story/voice.ts` | `sceneVoice`, `wordAt`, `voiceEnd`, `overlapOf`, `IS_DRAFT_VOICE` |
 | `src/story/scenes.tsx` | **the file you write per video:** one component per scene id. A missing id plays as a placeholder. |
 | `scripts/sync-story.mjs` | `STORYBOARD.md` → `story.json` scenes (keeps `say`, `hold`, `enter`, `silence`); `--seconds` writes the real scene lengths back into the storyboard |
@@ -124,9 +124,11 @@ F5 voices (toolbox.md, "Voice" and "Sorani voices").
 - `<PhotoFill base="shop" from={1} to={1.08} scrim />`: a full-frame photo or
   clip with a slow push; `slamAt={wordAt(id, "reaction") + 0.25}` is the
   reaction zoom (hit, shake), with a boom and `"silence"` on that word.
-- `<Cursor path={[{ at: 0, x: 1200, y: 1500 }, { at: wordAt(id, "open"), x: 520, y: 700, click: true }]} />`:
+- `<Cursor path={[{ at: 0, x: 1200, y: 760 }, { at: wordAt(id, "open"), x: 520, y: 700, click: true }]} />`:
   a cursor about 5% of the frame that enters from off screen and clicks with a
-  sound; make the click cause the next thing on the same frame.
+  sound; make the click cause the next thing on the same frame. Bring it in
+  from the side edge nearest its target, at about the target's height: a path
+  from a bottom corner crosses the captions on Reels.
 - `<Stamp at={…} text="STRESS LEVEL: 99%" shake />`, `note` for a second line:
   the deadpan and stress stamps.
 - `<Sfx src="sfx/whoosh.wav" at={frame} />` or `src={["sfx/whoosh.wav", "sfx/whoosh-2.wav"]} take={n}`:
@@ -408,6 +410,15 @@ You can't hear the video, so measure it and look at frames:
 - **A product name broke across two lines at its hyphen** ("video-" /
   "xoshaka"). Caption words never break inside now; in a title or a card, wrap
   the name in `<span style={{ whiteSpace: "nowrap" }}>`.
+- **A short last word sat alone under a Kurdish title** («بە،» on its own
+  line). Break the line by hand where the phrase breaks, keep each part on one
+  line (`whiteSpace: "nowrap"`), and lower the size if a part still doesn't
+  fit.
+- **Scenes that entered on a `cut` opened on bare background**: everything in
+  them animated in from nothing, so each cut showed an empty frame first (the
+  review sheets show every scene's start). On a cut, have the main object
+  there on the scene's first frame and let it settle; bring the rest in on
+  its words.
 - **A scene's line is silent** when the scene doesn't use `BeatScene`,
   `FreezeScene` or `Narration` (see "Components cheat sheet").
 - **A sound effect file that isn't there** fails the whole render when it's
