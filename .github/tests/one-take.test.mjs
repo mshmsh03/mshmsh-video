@@ -4,7 +4,7 @@
 //   node --test .github/tests/*.test.mjs
 
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { execFile, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
@@ -118,6 +118,73 @@ test("split-take writes where --out says", async (t) => {
   assert.equal(result.code, 0, result.stderr);
   assert.deepEqual(readdirSync(join(dir, "elsewhere")).sort(), ["end.wav", "hook.wav", "middle.wav"]);
   assert.equal(existsSync(join(dir, "out", "voice-raw")), false);
+});
+
+// A take made elsewhere (a voice website such as ElevenLabs, a recording read
+// straight through) arrives with no list of scenes beside it, often as an MP3.
+const saveStory = (dir, scenes) => put(dir, "src/story/story.json", JSON.stringify({ voice: "recorded", scenes }));
+const hasFfmpeg = spawnSync("ffmpeg", ["-version"]).status === 0;
+
+test("split-take reads the scenes from story.json when no list is beside the take", async (t) => {
+  const dir = scratch(t);
+  // A scene with no words (a logo sting) isn't in the take; `say` is what was spoken.
+  const count = { id: "count", text: "300 commits.", say: "Three hundred commits." };
+  saveStory(dir, [SCENES[0], { id: "logo", text: "" }, count, SCENES[2]]);
+  mkdirSync(join(dir, "out", "voice-takes"), { recursive: true });
+  writeWav(join(dir, "out", "voice-takes", "site.wav"), sayAll([SCENES[0].text, count.say, SCENES[2].text]), SR);
+
+  const result = await run("split-take.mjs", ["out/voice-takes/site.wav"], dir);
+
+  assert.equal(result.code, 0, result.stderr);
+  assert.match(result.stdout, /src\/story\/story\.json/);
+  assert.deepEqual(readdirSync(join(dir, "out", "voice-raw")).sort(), ["count.wav", "end.wav", "hook.wav"]);
+  near(seconds(join(dir, "out", "voice-raw", "count.wav")), spoken(count.say) + BREATH, "count");
+  // Weighed by what was said (19 letters and a full stop), not by the caption.
+  assert.match(result.stdout, /count .* 23 letters/);
+});
+
+test("split-take keeps the list beside the take ahead of story.json", async (t) => {
+  // A gemini-take --only take holds one scene; the story holds them all.
+  const dir = scratch(t);
+  saveStory(dir, SCENES);
+  const take = saveTake(dir, "take2-end", [SCENES[2]], sayAll([SCENES[2].text]));
+
+  const result = await run("split-take.mjs", [take], dir);
+
+  assert.equal(result.code, 0, result.stderr);
+  assert.deepEqual(readdirSync(join(dir, "out", "voice-raw")), ["end.wav"]);
+});
+
+test("split-take cuts an MP3 take, as a voice website downloads it", { skip: !hasFfmpeg && "ffmpeg isn't installed" }, async (t) => {
+  const dir = scratch(t);
+  saveStory(dir, SCENES);
+  const wav = join(dir, "spoken.wav");
+  writeWav(wav, sayAll(SCENES.map((s) => s.text)), SR);
+  mkdirSync(join(dir, "out", "voice-takes"), { recursive: true });
+  spawnSync("ffmpeg", ["-v", "error", "-y", "-i", wav, "-c:a", "libmp3lame", "-b:a", "128k", join(dir, "out", "voice-takes", "eleven.mp3")]);
+
+  const result = await run("split-take.mjs", ["out/voice-takes/eleven.mp3"], dir);
+
+  assert.equal(result.code, 0, result.stderr);
+  // MP3 frames blur the edges of each pause a little.
+  for (const scene of SCENES) {
+    const actual = seconds(join(dir, "out", "voice-raw", `${scene.id}.wav`));
+    assert.ok(Math.abs(actual - (spoken(scene.text) + BREATH)) < 0.1, `${scene.id}: ${actual.toFixed(2)} s`);
+  }
+  assert.equal(existsSync(join(dir, "out", "voice-takes", "eleven.wav")), false, "the take's folder holds only what the person put there");
+});
+
+test("split-take says what it needs when there's no list and no story", async (t) => {
+  const dir = scratch(t);
+  mkdirSync(join(dir, "out", "voice-takes"), { recursive: true });
+  writeWav(join(dir, "out", "voice-takes", "site.wav"), sayAll(SCENES.map((s) => s.text)), SR);
+
+  const result = await run("split-take.mjs", ["out/voice-takes/site.wav"], dir);
+
+  assert.equal(result.code, 1);
+  assert.match(result.stderr, /site\.json/);
+  assert.match(result.stderr, /src\/story\/story\.json/);
+  assert.match(result.stderr, /--story/);
 });
 
 test("split-take stops when the take has no gaps to cut at", async (t) => {

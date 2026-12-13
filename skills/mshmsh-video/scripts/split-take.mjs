@@ -1,36 +1,74 @@
-// Cuts one long narration take (gemini-take.mjs) into a file per scene. It
-// finds the pauses, then picks the scene boundaries so that each boundary is a
-// long pause AND every scene's length fits its number of letters. Writes
-// out/voice-raw/<id>.wav for make-voice ("voice": "recorded") and prints a
-// table to check: a scene that is far faster or slower than the rest was cut
-// in the wrong place. A take of one scene (gemini-take --only <id>) is trimmed
-// to its speech and saved as that scene's file.
+// Cuts one long narration take into a file per scene: a gemini-take.mjs take,
+// or one made elsewhere (a voice website such as ElevenLabs, a recording read
+// straight through). It finds the pauses, then picks the scene boundaries so
+// that each boundary is a long pause AND every scene's length fits its number
+// of letters. Writes out/voice-raw/<id>.wav for make-voice ("voice":
+// "recorded") and prints a table to check: a scene that is far faster or
+// slower than the rest was cut in the wrong place. A take of one scene
+// (gemini-take --only <id>) is trimmed to its speech and saved as that
+// scene's file.
 //
 //   node scripts/split-take.mjs out/voice-takes/<name>.wav [--out out/voice-raw]
+//     [--story src/story/story.json]
 //
-// Reads the scenes from <name>.json, which gemini-take saves beside the take.
+// The take may be a WAV, MP3, M4A, OGG or FLAC (anything ffmpeg reads). The
+// scenes come from <name>.json, which gemini-take saves beside its takes; a
+// take with no such list is split into every scene with words in story.json,
+// in order, each weighed by its `say` (else its `text`).
 
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { parseWav, writeWav } from "./voice-engines.mjs";
+import { decode, parseWav, writeWav } from "./voice-engines.mjs";
 
 const stop = (message) => {
   console.error(message);
   process.exit(1);
 };
 const args = process.argv.slice(2);
-const outAt = args.indexOf("--out");
-const outDir = outAt < 0 ? "out/voice-raw" : args[outAt + 1];
-const take = args.find((a, i) => !a.startsWith("--") && (outAt < 0 || i !== outAt + 1));
-if (!take || !outDir) stop("Usage: node scripts/split-take.mjs out/voice-takes/<name>.wav [--out out/voice-raw]");
+const option = (name) => {
+  const at = args.indexOf(`--${name}`);
+  return at < 0 ? undefined : args[at + 1] ?? "";
+};
+const outDir = option("out") ?? "out/voice-raw";
+const storyPath = option("story") ?? "src/story/story.json";
+const take = args.find((a, i) => !a.startsWith("--") && !["--out", "--story"].includes(args[i - 1]));
+if (!take || !outDir || !storyPath) stop("Usage: node scripts/split-take.mjs out/voice-takes/<name>.wav [--out out/voice-raw] [--story src/story/story.json]");
 if (!existsSync(take)) stop(`${take} isn't there`);
-const listPath = `${take.replace(/\.wav$/i, "")}.json`;
-if (!existsSync(listPath)) stop(`${listPath} isn't there: split-take needs the list of scenes that gemini-take.mjs saves beside each take`);
-const scenes = JSON.parse(readFileSync(listPath, "utf8")).scenes ?? [];
-if (!scenes.length) stop(`${listPath} lists no scenes`);
+const listPath = `${take.replace(/\.[^./\\]+$/, "")}.json`;
+const words = (scene) => String(scene.say ?? scene.text ?? "").replace(/\s+/g, " ").trim();
+let scenes;
+let source = listPath;
+if (existsSync(listPath)) {
+  scenes = JSON.parse(readFileSync(listPath, "utf8")).scenes ?? [];
+} else if (existsSync(storyPath)) {
+  scenes = (JSON.parse(readFileSync(storyPath, "utf8")).scenes ?? []).filter(words).map((s) => ({ id: s.id, text: words(s) }));
+  source = storyPath;
+  console.log(`No ${listPath} beside the take, so it is split into the ${scenes.length} scenes with words in ${storyPath}, in that order.`);
+} else {
+  stop(`${listPath} isn't there, and neither is ${storyPath}: split-take needs the scenes in the order they are spoken. Run it in the video's project folder, or name the story with --story <path>.`);
+}
+if (!scenes.length) stop(`${source} lists no scenes with words`);
 const odd = scenes.filter((s) => !/^[\w-]+$/.test(s.id ?? "")).map((s) => JSON.stringify(s.id));
-if (odd.length) stop(`${listPath}: ${odd.join(", ")} can't be a file name (letters, digits, - and _ only)`);
-const { samples, sampleRate: sr } = parseWav(readFileSync(take));
+if (odd.length) stop(`${source}: ${odd.join(", ")} can't be a file name (letters, digits, - and _ only)`);
+// A WAV is read as it is. Anything else (a website's MP3, a phone's M4A) is
+// decoded by ffmpeg through a temporary file, so the take's folder keeps only
+// what the person put there.
+const readTake = () => {
+  if (/\.wav$/i.test(take)) {
+    try {
+      return parseWav(readFileSync(take));
+    } catch {
+      // A WAV this reader doesn't know (24-bit, float): ffmpeg reads those too.
+    }
+  }
+  const sampleRate = 44100;
+  try {
+    return { samples: decode(take, sampleRate), sampleRate };
+  } catch (error) {
+    stop(`${take} couldn't be read: ${String(error.message ?? error).split("\n")[0]}. A WAV always works; other formats need ffmpeg (or Remotion's copy, npx remotion ffmpeg).`);
+  }
+};
+const { samples, sampleRate: sr } = readTake();
 
 // Loudness in 10 ms steps; quiet is under 4% of the loudest step.
 const step = Math.floor(sr * 0.01);
@@ -71,7 +109,7 @@ const weight = (text) => Math.max(1, (text.match(/\p{L}/gu) ?? []).length + 4 * 
 const weights = scenes.map((s) => weight(s.text ?? ""));
 const k = scenes.length - 1;
 if (pauses.length < k) {
-  stop(`${take}: only ${pauses.length} pauses for ${k} boundaries, so the take has no clear gap between each of its ${scenes.length} scenes. Speak it again: gemini-take asks for a full second of silence between paragraphs, and a style that says otherwise undoes that.`);
+  stop(`${take}: only ${pauses.length} pauses for ${k} boundaries, so the take has no clear gap between each of its ${scenes.length} scenes. Speak it again with a clear pause after every scene. gemini-take asks for a full second of silence between paragraphs, and a style that says otherwise undoes that. On a voice website, give each scene its own paragraph and end it with a pause: [long pause] on ElevenLabs v3 and v4, <break time="1.0s" /> on its older models.`);
 }
 const mid = pauses.map(([a, b]) => (a + b) / 2);
 const length = pauses.map(([a, b]) => b - a);
