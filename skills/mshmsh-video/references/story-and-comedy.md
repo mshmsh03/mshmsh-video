@@ -65,6 +65,8 @@ Write three. They are three different videos, not three titles on one video: eac
 
 They are words: build nothing for any of them before one is picked. Pick for the story, the one a stranger would follow and remember, with people or a situation they know, ahead of the most striking picture. Put your recommendation first with its reason in one clause, and save all three as `STORYLINES.md` in the project so a later session can switch.
 
+**When the person will post it on their own account** about something they use themselves, make one of the three their own real week with it, built from what they told you and their notes (the privacy rules above still apply), with a faceless drawn stand-in if they'd rather not appear. A stranger's day reads as an advert; theirs is a story the people who follow them already know.
+
 - **The person is there:** show the three and wait for the pick (storyboard-and-gates.md, gate 1b). Ask nothing else in that message unless only they can answer it.
 - **"Just make it":** take your recommendation, build it, and name the other two in one line each in your reply.
 
@@ -150,6 +152,13 @@ a CV.
   - **times**: show "7 pm" (no periods) and say "seven p m". Periods inside
     "p.m." used to split captions; the scripts now skip common abbreviations,
     but plain text is safest.
+  - **a Latin name inside a right-to-left line** (a brand in a Sorani or
+    Arabic sentence): keep the real name in `text`, so the captions and the
+    screen show it, and write it in the line's own letters in `say`
+    (`"say": "… کلۆد دیوێت …"` for a shown "Claude Duet"), so the voice reads
+    the whole line in one language. A take made on a voice website is
+    spoken from `say` too, so the words live in `story.json`, not only in
+    the website's text box.
 - `lead` holds the voice back at the start of a scene (the freeze opener plays
   the clip first). `hold` is breathing room after the line, for the visual
   punchline to land. Give a scene whose gag finishes after the voice (a terminal
@@ -168,6 +177,7 @@ a CV.
 - **Titles** take at most 6 words a line, one line on screen at a time, no full stop at the end; an explainer's lines may run to about 10 words. A line holds about 0.5 s plus 0.3 s a word, the last line at least 2 s.
 - **Show, don't list:** no bullet slides or rows of three cards. When similar things repeat, each gets its own idea and layout.
 - **Real numbers only**, from the source.
+- **Write it in the language, not from English.** In Sorani, Arabic or any language you don't speak natively, write each line the way people say it, not as a translation of an English draft, and check that each word means what you meant (in Sorani «یادەوەری» is a memory, not a reminder). The person reads the lines aloud at the script gate (storyboard-and-gates.md, gate 2), before any voice is made.
 - **The first line is never** "Introducing", "Meet" or the logo; after the problem, "Introducing X" is fine. Never "unlock", "seamless", "supercharge", "game-changer", "revolutionize", "effortless", or "in seconds" unless it was measured.
 - **Two tests:** read the lines alone, and a stranger gets the point; watch the pictures alone, and they tell the same story.
 - **Narrated or not.** With a voice, the screen never repeats the spoken sentence word for word (hide those caption words with `hideWords`). Without a voice, large titles and the product's own text carry the words, over music and sound.

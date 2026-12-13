@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-13, a take from any voice website, and what a Sorani promo taught
+
+- **split-take cuts a take from anywhere.** It needed the list of scenes that `gemini-take.mjs` saves and read WAV only, so a take downloaded from ElevenLabs had to be converted and listed by hand. With no list beside the take, it now splits it into the scenes with words in `story.json`, in order, each weighed by its `say` (else its `text`), and it reads an MP3, M4A or any file ffmpeg reads without leaving a converted copy next to it. On a real 61 s ElevenLabs MP3 (11 Sorani scenes) it made the same cuts as the hand-made list, to the hundredth of a second. Four new tests in `.github/tests/one-take.test.mjs`.
+- **ElevenLabs for Sorani.** Eleven v3 and v4 speak Central Kurdish (`ckb`). `toolbox.md`, `brief.md` and the README add it for personal videos on the free plan (10,000 credits a month, non-commercial, credit required; checked 2026-12-13): one take with `[long pause]` between scenes, split per scene. `music.md`: ElevenLabs Music on the website's free plan works for personal videos with an "Eleven Music" credit; only the API needs a paid key.
+- **Writing in another language.** Lines are written the way people say them, not translated from an English draft, and at the script gate the person reads them aloud with each line's meaning in English underneath. A Latin brand inside a Sorani or Arabic line keeps its spelling in `text` and is written in the line's own letters in `say`.
+- **A storyline that stars the person**, when they post the video on their own account about something they use.
+- **Three fixes from the review** in `production.md`: the `Cursor` example no longer crosses the Reels captions (it enters from the side, at its target's height); a scene that enters on a `cut` has its main object on its first frame; a short last word left alone under a Kurdish title is fixed by breaking the line by hand.
+
 ## 2026-12-08, notes written for everyone
 
 - `references/remotion/maps-3d.md` and `maps.md` no longer give map advice written for the author in Erbil. They now say what works without paid accounts for anyone. `hyperframes.md` drops a note about telemetry on the author's PC.
