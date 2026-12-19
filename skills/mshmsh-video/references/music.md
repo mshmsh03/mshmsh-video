@@ -128,14 +128,18 @@ compute RMS per second:
   gags only.
 - **Ending:** fade the last 3 s.
 
-Verify with `scripts/check-audio.mjs` (production.md). If the speech level and
-the between-lines level are within about 2 dB of each other and the
-between-lines measurement covers mostly music, the music is too loud.
+review-check measures the balance on every render: the music between the lines,
+less the duck, is the music under the voice. Less than 10 dB under the voice is
+a P1; aim for 12 dB or more. WCAG's technique G56, for its highest level (AAA),
+asks for background sound 20 dB under speech, so a video that is mostly talk can
+go further: `"duck": 0.75` dips the music about 12 dB. `scripts/check-audio.mjs`
+gives the levels at any moment (production.md).
 
 **Loudness targets** for a video posted to social apps: the whole mix around
 -16 to -14 LUFS, and every file's true peak at -1 dBTP or lower (AI audio and
 library tracks often hit 0 dB). `hf audio out/<file>.mp4 --only loudness --json`
-reports both; the louder-copy command in toolbox.md fixes a quiet render.
+reports both. render.mjs masters every final render to these (`master-audio.mjs`);
+the louder-copy command in toolbox.md fixes a quiet render made another way.
 
 ## Sound design
 

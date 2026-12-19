@@ -397,12 +397,29 @@ if (video) {
               const z = lines[i + 1][0] - 0.45;
               if (z - a > 0.3) gaps.push([a, z]);
             }
-            const said = level(lines);
-            const between = level(gaps);
-            if (said !== null && between !== null && said - between < 3) {
-              note("P0", "sound", `the narration isn't heard: the lines measure ${said.toFixed(1)} dBFS and the gaps between them ${between.toFixed(1)} dBFS`, "every narrated scene must render <Narration id=\"…\" /> (production.md, \"Pitfalls\"); then render again");
-            } else if (said !== null && between === null && said < -45) {
-              note("P0", "sound", `the narration isn't heard: the lines measure ${said.toFixed(1)} dBFS`, "every narrated scene must render <Narration id=\"…\" /> (production.md, \"Pitfalls\"); then render again");
+            // The music dips under every line by story.json's music.duck (0.6, about 8 dB,
+            // by default), so between the lines it plays louder than under them: the level
+            // between the lines, less that dip, is the music under the voice, and what the
+            // lines add on top of it is the voice. Only the stretch after the music starts
+            // counts. Comparing the lines with the gaps alone called a voice 10 dB over the
+            // music "not heard". On four earlier narrated videos rendered with their current
+            // story.json, this reading came within 1.5 dB of the balance their voice files,
+            // music file and story.json planned.
+            const duck = Math.min(1, Math.max(0, Number(story.music?.duck ?? 0.6)));
+            const musicFrom = (voice.scenes.find((s) => s.id === story.music?.start)?.startSeconds ?? 0) + 0.5;
+            const afterMusic = (ranges) => ranges.map(([a, z]) => [Math.max(a, musicFrom), z]).filter(([a, z]) => z - a > 0.3);
+            const heard = level(lines);
+            const said = level(afterMusic(lines));
+            const between = level(afterMusic(gaps));
+            const under = between === null ? null : between + 20 * Math.log10(1 - duck);
+            const missing = "every narrated scene must render <Narration id=\"…\" /> (production.md, \"Pitfalls\"); then render again";
+            if (heard !== null && heard < -45) {
+              note("P0", "sound", `the narration isn't heard: the lines measure ${heard.toFixed(1)} dBFS`, missing);
+            } else if (said !== null && under !== null && said - under < 2) {
+              note("P0", "sound", `the narration isn't heard: the lines measure ${said.toFixed(1)} dBFS, no louder than the music under them (${under.toFixed(1)} dBFS)`, missing);
+            } else if (said !== null && under !== null) {
+              const over = 10 * Math.log10(10 ** (said / 10) - 10 ** (under / 10)) - under;
+              if (over < 10) note("P1", "sound", `the music is only ${over.toFixed(1)} dB under the voice (keep it 12 dB or more under)`, "lower the music's \"gain\" in story.json, or dip it further under the lines (\"duck\": 0.75 is about 12 dB)");
             }
           }
         }

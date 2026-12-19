@@ -27,7 +27,7 @@ Adapted from HeyGen's HyperFrames `review.md` and its `check` warnings (Apache-2
 
 2. **The review sheets.** `node scripts/stills.mjs <CompositionId> review` renders every scene just after it starts and at its middle, every seam (just before the transition, its middle, just after), and tiles them into `out/stills/review/scenes.png`, `seams.png` and `phone.png` (the middles at 360 px wide, the size a phone shows them). Open all three. `legend.txt` says which file is which moment.
 3. **Motion between the frames.** For the hero move and the payoff, render 6 to 8 stills across the move (`node scripts/stills.mjs <id> 412 416 420 ...`), or a word spec on each side of it.
-4. **The rendered file.** review-check reports integrated loudness, true peak, the silences and a narrator nobody hears; `scripts/check-audio.mjs` gives speech against music; `scripts/master-audio.mjs` fixes the loudness. You can't hear it; say so.
+4. **The rendered file.** review-check reports integrated loudness, true peak, the silences, a narrator nobody hears and music less than 10 dB under the voice; `scripts/check-audio.mjs` gives speech against music at any moment; render.mjs masters every final render (`scripts/master-audio.mjs`). You can't hear it; say so.
 
 Trust the numbers over your eye where they disagree: a clipped label or a 0.6 s line looks fine on a contact sheet.
 

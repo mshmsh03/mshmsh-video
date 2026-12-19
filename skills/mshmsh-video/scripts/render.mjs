@@ -3,7 +3,7 @@
 // EPERM), then runs review-check.mjs on the result. Run from the project root:
 //
 //   node scripts/render.mjs [CompositionId] [--draft] [--name reel] [--no-check]
-//     [--print-command] [-- <extra remotion render flags>]
+//     [--no-master] [--print-command] [-- <extra remotion render flags>]
 //
 // --draft renders at half size and lower quality, about 3 times faster: enough
 // to watch on a phone and send for comments while the person is still
@@ -12,10 +12,15 @@
 // machine where Remotion can't download its own (find-browser.mjs).
 // The file is BT.709 in the video range and tagged so, which is what YouTube and
 // phone players expect; --print-command shows the render command and stops.
+// A final render's sound is then mastered (master-audio.mjs: about -14 LUFS,
+// true peak under -1 dBTP), and out/<name>-vN-master.mp4 is the file to deliver
+// and the one review-check reads. A draft isn't mastered; --no-master keeps the
+// render as it is, for a mix that is mastered elsewhere.
 
 import { execFileSync, execSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { pickBrowser } from "./find-browser.mjs";
 
 // On Windows npx is a .cmd file, and Node only runs those through cmd.exe,
@@ -84,7 +89,10 @@ if (printOnly) {
 }
 mkdirSync("out", { recursive: true });
 const started = Date.now();
-npx(args, { stdio: "inherit" });
+// The tests swap in a stand-in renderer through MSHMSH_VIDEO_RENDERER.
+const renderer = process.env.MSHMSH_VIDEO_RENDERER;
+if (renderer) execFileSync(process.execPath, [renderer, ...args.slice(1)], { stdio: "inherit" });
+else npx(args, { stdio: "inherit" });
 if (!existsSync(output)) {
   // Windows: the rename at the end can fail while a player holds a file open.
   const pending = readdirSync("out").find((f) => f.startsWith(`${base}-v`) && f.includes("remotion-in-progress"));
@@ -96,7 +104,17 @@ const seconds = Number(probe.stdout);
 const mb = statSync(output).size / 1024 / 1024;
 console.log(`\n${output}  ${Number.isFinite(seconds) && seconds > 0 ? `${seconds.toFixed(2)} s, ` : ""}${mb.toFixed(1)} MB, rendered in ${((Date.now() - started) / 1000).toFixed(0)} s${draft ? " (draft: half size)" : ""}`);
 
+const here = dirname(fileURLToPath(import.meta.url));
+let deliver = output;
+if (!draft && !argv.includes("--no-master")) {
+  console.log("");
+  const mastered = output.replace(/\.mp4$/, "-master.mp4");
+  const master = spawnSync(process.execPath, [join(here, "master-audio.mjs"), output], { stdio: "inherit" });
+  if (master.status === 0 && existsSync(mastered)) deliver = mastered;
+  else console.log(`\nThe sound was not mastered (see above), so ${output} is the file to check. Once that is fixed: node scripts/master-audio.mjs ${output}`);
+}
 if (check) {
   console.log("");
-  spawnSync(process.execPath, ["scripts/review-check.mjs", output], { stdio: "inherit" });
+  spawnSync(process.execPath, [join(here, "review-check.mjs"), deliver], { stdio: "inherit" });
 }
+console.log(`\nThe file to deliver: ${deliver}`);

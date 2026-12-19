@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-19, every final render mastered, and music that crowds the voice caught
+
+Mastering was a step to remember, so finished renders often went out near -18 LUFS, quiet next to everything else in a feed. And the check for a narrator nobody hears mistook loud music for a missing narrator.
+
+- **render.mjs masters every final render** with `master-audio.mjs` (about -14 LUFS, true peak under -1 dBTP), reviews `out/<name>-vN-master.mp4` and names it as the file to deliver. A draft isn't mastered, and `--no-master` keeps the render as it is. If mastering fails (no sound track, an ffmpeg without loudnorm), it says so and reviews the render as it is.
+- **The voice over the music, measured.** review-check called a video's narration "not heard" (P0) when its lines were less than 3 dB louder than the gaps between them. With the template's 8 dB duck, that took in every voice less than about 10.7 dB over the music, and its fix sent people looking for a missing `<Narration>`. It now reads the music between the lines, less story.json's `duck`, as the music under the voice, and counts only the stretch after the music starts. The P0 stays for lines that add nothing over the music. Music less than 10 dB under the voice is a P1 that says to lower `gain` or deepen `duck`; the template aims for 12 dB (WCAG's technique G56 asks 20 for its AAA level).
+- Checked on earlier narrated videos made with the skill: on four rendered with their current `story.json`, the reading came within 1.5 dB of the balance their voice files, music file and settings planned. Two early renders, whose music was later turned down, read 8.2 and 8.1 dB, where the old check called both narrators not heard. No finished video got a note. Mixing 50 real voice files with music at known levels showed why the gaps are needed: a reading from the quiet moments inside the lines alone was off by up to 20 dB.
+- **Not added:** a check that no effect is more than 6 dB over the speech. A voice's own loudest tenth of a second is 7 to 9 dB over its average, so it would flag speech itself, and no effect in those videos was louder than the voice.
+- Tests: `.github/tests/sound.test.mjs`, 8 tests on mixes made in the test and a stand-in renderer (`MSHMSH_VIDEO_RENDERER`); 6 failed before the change, 2 guard what already worked. 14 wrong versions planted on purpose (the duck ignored, the stretch before the music counted, the old lines-against-gaps test, a draft mastered, a failed master taken as done, and others) were each caught.
+
 ## 2026-12-19, the bundled HyperFrames guides brought up to date
 
 The HeyGen guides in `hyperframes/` were a copy from 2026-11-27, while the launcher always runs the newest HyperFrames from npm, so the two drifted: 72 upstream commits had touched them since.

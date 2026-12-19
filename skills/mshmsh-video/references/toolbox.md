@@ -223,7 +223,7 @@ The HeyGen CLI is Linux and macOS only. On Windows, install it inside WSL and ru
 | `scripts/sync-story.mjs` | `STORYBOARD.md` → `story.json`, keeping each scene's settings; `--seconds` fills the storyboard's Seconds column |
 | `scripts/pronounce.mjs` | Phonemes of every name and odd word as the Kokoro voice will say them, to catch a misread name without hearing it |
 | `scripts/render.mjs` | Versioned renders (`out/<name>-vN.mp4`), `--draft` at half size, then review-check |
-| `scripts/master-audio.mjs` | Two-pass loudness to -14 LUFS, true peak under -1 dBTP, picture copied |
+| `scripts/master-audio.mjs` | Two-pass loudness to -14 LUFS, true peak under -1 dBTP, picture copied; render.mjs runs it on every final render |
 | `scripts/voice-samples.mjs` | One numbered file of narrator samples (`out/voice-samples/all.mp3`) plus `list.txt` with what each voice may be used for. `--voices` takes names and the groups `kokoro` (the default), `supertonic`, `pocket`, `gemini`, `edge-ar`; a voice that can't run is skipped |
 | `scripts/make-voice.mjs` | Narration for every scene, normalized, with word timings (Kokoro; `supertonic:`, `pocket:` and `gemini:` voices; Edge for an Edge voice name; for an `f5:` voice it reads the Sorani files `speak_story.py` wrote). `--draft`: silent estimated timings, no voice needed. Unchanged scenes are reused; `--fresh` re-speaks all. |
 | `scripts/gemini-take.mjs` | A Gemini voice's whole script in one request, one paragraph a scene, kept as `out/voice-takes/<name>.wav` with its voice, model and style beside it; `--only <id>` for one line |

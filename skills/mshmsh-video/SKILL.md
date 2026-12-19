@@ -50,9 +50,9 @@ Each of these replaces steps that used to be done by hand and went wrong in the 
 | `scripts/gemini-take.mjs [name]`, then `scripts/split-take.mjs <take>` | The whole video's voice as one take, cut per scene. gemini-take speaks a Gemini voice in one request: the free tier allows about ten speech requests a day for each model, and make-voice spends one a scene. A take made elsewhere (an ElevenLabs download, a recording read straight through) goes in `out/voice-takes/` as it is, MP3 included. split-take cuts it at its pauses into `out/voice-raw/<id>.wav` with a table of each scene's pace to check, taking the scenes from the list gemini-take saves beside a take, else from `story.json`; make-voice reads those files with `"voice": "recorded"`. `--only <id>` speaks one changed line again. |
 | `scripts/stills.mjs <id> review` | The review sheets, rendered in one browser (about 4 times faster than one browser per frame). |
 | `scripts/review-check.mjs [video]` | The measurable review checks in one pass: pacing, banned words, words stretched over a second, small type, flicker sources, missing files, unbuilt scenes, and on the render an empty first frame, scenes that are empty or leave small things floating in empty space, black or frozen stretches, silence, a narrator nobody hears, loudness and true peak. |
-| `scripts/render.mjs [--draft]` | Renders to the next free `out/<name>-vN.mp4` (never over a file a player holds open), then runs review-check on it. `--draft` is half size and about 3 times faster. |
+| `scripts/render.mjs [--draft]` | Renders to the next free `out/<name>-vN.mp4` (never over a file a player holds open), masters a final render's sound into `-master.mp4` (the file to deliver), then runs review-check on it. `--draft` is half size and about 3 times faster, and isn't mastered. |
 | `scripts/cut-from.mjs <first scene> src/<cut> [--to <id>]` | The same video starting later ("start at 0:20", "without the intro") or ending sooner, without speaking it again: a copy of the story folder with its own `story.json` and `voice.json` counted from 0; it prints the `Root.tsx` lines and the checks. A time that lands mid-sentence moves to the nearest scene start. `"captions": false` in a cut's `story.json` makes it a version without subtitles. |
-| `scripts/master-audio.mjs <video>` | Brings the mix to about -14 LUFS with the true peak under -1 dBTP, without re-encoding the picture. |
+| `scripts/master-audio.mjs <video>` | Brings the mix to about -14 LUFS with the true peak under -1 dBTP, without re-encoding the picture. render.mjs runs it on every final render. |
 
 If a script named here isn't in the skill folder, that copy of the skill is older than this file: do the step by hand from production.md.
 
@@ -180,8 +180,8 @@ Use real music (music.md), at the mood the style calls for (styles.md), searched
 - **Look at stills** of every key visual and every scene end (`scripts/stills.mjs`).
 - **Check facts** on promos and tutorials: every number, name and step against its source.
 - **Preview gate:** show the Studio preview or the review sheets and ask what to change. Render the final MP4 only after the person approves the preview, or when they explicitly ask for the file.
-- **Render** with `node scripts/render.mjs` (a new versioned file, checked on the way out).
-- **Measure the audio** (`scripts/check-audio.mjs` for speech against music; review-check reports LUFS and true peak). For a post, run `scripts/master-audio.mjs` and deliver the `-master` file.
+- **Render** with `node scripts/render.mjs` (a new versioned file, mastered and checked on the way out).
+- **Measure the audio.** review-check reports LUFS, true peak and how far the music sits under the voice (under 10 dB is a P1; aim for 12 or more); `scripts/check-audio.mjs` gives speech against music at any moment. Deliver the `-master` file render.mjs names.
 - **Check frames** from the final MP4 for anything time-sensitive.
 - **Open the video** for them.
 

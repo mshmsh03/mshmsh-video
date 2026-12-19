@@ -315,16 +315,20 @@ You can't hear the video, so measure it and look at frames:
    the next free `out/<name>-vN.mp4`: on Windows, a video open in the player
    locks the file and Remotion's final rename fails with `EPERM`, so a render
    never reuses a name. If it still happens, the finished render is in
-   `*.remotion-in-progress`; rename it. It then runs `review-check.mjs` on the
-   file: the length against `voice.json`, an empty first frame, black and
-   frozen stretches, silence, loudness and true peak, with the script and code
-   checks.
+   `*.remotion-in-progress`; rename it. A final render's sound is then mastered
+   (`master-audio.mjs`: about -14 LUFS, true peak under -1 dBTP) into
+   `out/<name>-vN-master.mp4`, the file to deliver; `--no-master` skips it, and
+   a draft is never mastered. It then runs `review-check.mjs` on that file: the
+   length against `voice.json`, an empty first frame, black and frozen
+   stretches, silence, loudness and true peak, the music under the voice, with
+   the script and code checks.
 3. **Audio.** Run `node scripts/check-audio.mjs out/<file>.mp4 --at 1.25-1.9`.
-   Speech should be around -20 dBFS, with the music bed 8 to 12 dB under it, no
-   clipped samples, and quiet spots where you planned silences. For anything
-   posted, `node scripts/master-audio.mjs out/<file>.mp4` brings the mix to
-   about -14 LUFS, true peak under -1 dBTP, in `<file>-master.mp4` (tested
-   2026-11-18: -18.1 to -13.9 LUFS, the picture copied, not re-encoded).
+   Speech should be around -20 dBFS, the music 12 dB or more under it while the
+   narrator talks (about -24 dBFS between lines), no clipped samples, and quiet
+   spots where you planned silences. A file rendered some other way gets the
+   same mastering from `node scripts/master-audio.mjs out/<file>.mp4`, in
+   `<file>-master.mp4` (tested 2026-11-18: -18.1 to -13.9 LUFS, the picture
+   copied, not re-encoded).
 4. **Frames from the final file** for anything time-sensitive:
    `ffmpeg -ss <sec> -i out/x.mp4 -frames:v 1 -vf scale=540:-1 out/check.png`,
    or the whole video on one contact sheet (toolbox.md, "Verification tools").

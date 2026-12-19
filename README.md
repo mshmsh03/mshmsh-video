@@ -97,7 +97,7 @@ If you installed any of those separately before (`hyperframes`, `hyperframes-cli
 5. **Preview.** One command sets up the project (`setup-project.mjs`) and a live Remotion Studio preview opens right after the script is approved, playing the whole video as an animatic before any scene is built.
 6. **Build.** One component per scene, each visual landing on its spoken word, with motion rules for eases, titles and transitions. Layouts follow the format and the app's safe zones by themselves; Kurdish and Arabic read right to left with joined letters.
 7. **Music and sound.** Real royalty-free music, started at its strongest section and ducked under the voice; sound effects only on what happens on screen.
-8. **Review.** An automatic check (`review-check.mjs`), contact sheets of every scene, every cut and the phone view, ranked notes (P0, P1, P2) and fixes, loudness fixed to about -14 LUFS (`master-audio.mjs`), frames from the final file. You approve before the final render.
+8. **Review.** An automatic check (`review-check.mjs`), contact sheets of every scene, every cut and the phone view, ranked notes (P0, P1, P2) and fixes, every final render mastered to about -14 LUFS (`render.mjs` runs `master-audio.mjs`), music that crowds the voice caught, frames from the final file. You approve before the final render.
 9. **Deliver.** The file, the creative calls, what was checked, and what could not be (the audio is never heard by Claude).
 
 ## What is in this repo
