@@ -6,8 +6,8 @@
 //
 // Without a video it checks the script, the timings and the code; with one it
 // also checks the rendered file: an empty first frame, black or frozen
-// stretches, silence, narration that isn't heard, loudness and true peak, and
-// that the length and size match. It prints notes in the review format, P0 first
+// stretches, flashes, colour tags, silence, narration that isn't heard,
+// loudness and true peak, and that the length and size match. It prints notes in the review format, P0 first
 // (`t=4.2s · where · problem → change`), writes out/review-check.md, and exits
 // with 1 when a P0 is open. A note is a question, not a rule: fix it, or keep
 // it on purpose and say why in REVIEW.md.
@@ -109,6 +109,18 @@ if (story && voice) {
       }
     }
   }
+  // Reading speed. Netflix's timed-text guides give adults 20 characters a second,
+  // spaces and punctuation counted (Arabic 20 too, children 17), and reading falls
+  // apart near 28. Captions follow the voice, so a scene over 20 needs a slower
+  // voice or fewer words. Draft timings are guesses, so they aren't measured.
+  if (!voice.draft) {
+    for (const s of story.scenes) {
+      const v = voice.scenes.find((x) => x.id === s.id);
+      if (!v?.voiceSeconds) continue;
+      const cps = (s.text ?? "").trim().replace(/\s+/g, " ").length / v.voiceSeconds;
+      if (cps > 20) note("P1", `scene ${s.id}`, `captions run at ${cps.toFixed(0)} characters a second; viewers keep up with about 20 (17 for children)`, "slow the voice or cut words", v.startSeconds);
+    }
+  }
   if (longScenes > 2) note("P1", "script", `${longScenes} scenes over 19 spoken words (at most two should reach 26)`, "trim the longest");
   if (total > 400) note("P1", "script", `${total} spoken words in all`, "a whole video is about 400 at most; cut a scene");
   const first = story.scenes[0];
@@ -168,6 +180,11 @@ for (const file of files) {
       for (const m of text.matchAll(/\btop(?::\s*|=\{)(\d{4})\b/g)) {
         if (Number(m[1]) > 1330 * k) note("P2", where, `top ${m[1]} is under the app's caption and buttons on Reels, TikTok and Shorts`, "keep words above y 1330");
       }
+      // A caption box is measured by its bottom: two lines at the layout's 64 px and line height 1.18.
+      for (const m of text.matchAll(/\bcaptionTop(?::\s*|=\{)(\d{3,4})\b/g)) {
+        const bottom = Number(m[1]) + 2 * 64 * k * 1.18;
+        if (bottom > 1330 * k) note("P2", where, `a caption with its top at ${m[1]} ends near y ${Math.round(bottom)} on two lines, under the app's caption and buttons`, `start it at y ${Math.floor(1330 * k - 2 * 64 * k * 1.18)} or higher`);
+      }
     }
   });
 }
@@ -201,7 +218,7 @@ if (video) {
   if (!existsSync(video)) {
     note("P0", video, "not found");
   } else {
-    const probe = run("ffprobe", ["-v", "error", "-show_entries", "format=duration:stream=codec_type,width,height", "-of", "json", video]);
+    const probe = run("ffprobe", ["-v", "error", "-show_entries", "format=duration:stream=codec_type,width,height,pix_fmt,color_range,color_space,r_frame_rate", "-of", "json", video]);
     if (probe === null) {
       note("P2", video, "ffprobe and ffmpeg aren't on PATH: the file checks were skipped", "install the full ffmpeg (toolbox.md, \"Verification tools\")");
     } else {
@@ -214,6 +231,51 @@ if (video) {
       if (v && (v.width !== width || v.height !== height) && !/-draft/.test(video)) note("P2", video, `${v.width}x${v.height}, but Root.tsx says ${width}x${height}`, "a draft render (--scale) is fine; a final one should match");
       if (voice && Math.abs(duration - voice.totalFrames / voice.fps) > 0.25) {
         note("P1", video, `${duration.toFixed(2)} s, but voice.json says ${(voice.totalFrames / voice.fps).toFixed(2)} s`, "render again after make-voice");
+      }
+
+      // Colour tags. YouTube asks for BT.709. A file in full range, in BT.601 or
+      // untagged has its colours shifted by players.
+      if (v) {
+        const space = v.color_space ?? "untagged", range = v.color_range ?? "unknown";
+        if (/^yuvj/.test(v.pix_fmt ?? "") || range === "pc" || space !== "bt709") {
+          note("P1", video, `colour is ${v.pix_fmt ?? "?"}, ${space}, ${range} range: players and YouTube expect BT.709 in the video range, so colours shift`, "render with render.mjs, which asks Remotion for --color-space=bt709");
+        }
+      }
+
+      // Flashes. WCAG 2.3.1 allows at most 3 in any second: a flash is a pair of
+      // opposite changes of 10% or more in relative luminance, the darker side under
+      // 0.8. This screens the whole frame, so a small flashing area counts like a
+      // full one: a reason to look, not a certificate.
+      if (v) {
+        const [num, den] = String(v.r_frame_rate ?? "30/1").split("/").map(Number);
+        const fps = num > 0 && den > 0 ? num / den : 30;
+        const gray = spawnSync("ffmpeg", ["-v", "error", "-i", video, "-vf", "scale=32:32,format=gray", "-f", "rawvideo", "-"], { maxBuffer: 512 * 1024 * 1024 }).stdout;
+        if (gray?.length >= 1024) {
+          const linear = Array.from({ length: 256 }, (_, g) => (g / 255 <= 0.04045 ? g / 255 / 12.92 : ((g / 255 + 0.055) / 1.055) ** 2.4));
+          const lum = [];
+          for (let i = 0; i + 1024 <= gray.length; i += 1024) {
+            let sum = 0;
+            for (let j = i; j < i + 1024; j++) sum += linear[gray[j]];
+            lum.push(sum / 1024);
+          }
+          // The frames where the brightness turns: 0.1 or more away from the last
+          // extreme, against the way it was going.
+          const turns = [];
+          let extreme = lum[0], way = 0;
+          for (let f = 1; f < lum.length; f++) {
+            const y = lum[f], change = y - extreme;
+            if (way !== 0 && Math.sign(change) === way) { extreme = y; continue; }
+            if (Math.abs(change) >= 0.1 && Math.min(y, extreme) < 0.8) { turns.push(f); way = Math.sign(change); extreme = y; }
+          }
+          const second = Math.max(1, Math.round(fps));
+          let worst = 0, at = 0;
+          for (let a = 0, b = 0; b < turns.length; b++) {
+            while (turns[b] - turns[a] >= second) a++;
+            const flashes = Math.floor((b - a + 1) / 2);
+            if (flashes > worst) { worst = flashes; at = turns[a] / fps; }
+          }
+          if (worst > 3) note("P1", "picture", `${worst} flashes in one second (WCAG 2.3.1 allows 3): fast flashing can cause seizures`, "slow the cuts or soften the jump in brightness, then look at it again", at);
+        }
       }
 
       // The first frame is the thumbnail.
@@ -243,7 +305,7 @@ if (video) {
       if (voice) {
         const W = 160;
         const H = Math.round((W * height) / width / 2) * 2;
-        const bandBottom = Math.floor(H * ((vertical ? (platform === "reels" ? 1300 : 1470) : height / width < 0.75 ? 892 : height - 290) * k - 10 * k) / height);
+        const bandBottom = Math.floor(H * ((vertical ? (platform === "reels" ? 1176 : 1470) : height / width < 0.75 ? 892 : height - 290) * k - 10 * k) / height);
         const coverageAt = (t) => {
           const r = spawnSync("ffmpeg", ["-v", "error", "-ss", t.toFixed(3), "-i", video, "-frames:v", "1", "-vf", `scale=${W}:${H}`, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], { maxBuffer: 16 * 1024 * 1024 });
           const px = r.stdout;

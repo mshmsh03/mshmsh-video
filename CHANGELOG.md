@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-19, measured checks: reading speed, flashes, colour and the safe zone
+
+A research round on design for video (sources in each guide) found four things the skill could not see, each measured on the owner's own renders or the template's numbers.
+
+- **Colour.** All three finished renders on disk were full range (`yuvj420p`), BT.601 and untagged, so players and YouTube shift their colours: a brand orange moved about 10 levels. `render.mjs` now asks Remotion for `--color-space=bt709` and `--pixel-format=yuv420p` (a flag passed after `--` wins, and a codec other than H.264 or H.265 keeps its own pixel format), and `--print-command` shows the command without rendering. `review-check.mjs` reads the file's colour tags and says when they are wrong.
+- **Flashes.** `review-check.mjs` counts flashes over the whole frame: more than 3 in any second (WCAG 2.3.1) gets a note. It is a screen, not a certificate.
+- **Reading speed.** A scene whose captions run over 20 characters a second (Netflix's limit for adults; 17 for children) gets a note: slow the voice or cut words.
+- **The safe zone.** On Reels the template's captions started at y 1300, so two lines ended at y 1451, inside the area the apps cover; the check looked only at the top. Captions now start at y 1176 (two lines end at 1327), the chapter label sits at y 288 (YouTube keeps the top 288 px), a `captionTop` is measured by its bottom, and `styles.md` gives each platform's published numbers with its source, ads included.
+- Tests: `.github/tests/review-check.test.mjs`, 6 tests that failed before the change; 10 wrong versions planted on purpose were each caught. CI installs ffmpeg so the checks on a rendered file run there too.
+
 ## 2026-12-13, a take from any voice website, and what a Sorani promo taught
 
 - **split-take cuts a take from anywhere.** It needed the list of scenes that `gemini-take.mjs` saves and read WAV only, so a take downloaded from ElevenLabs had to be converted and listed by hand. With no list beside the take, it now splits it into the scenes with words in `story.json`, in order, each weighed by its `say` (else its `text`), and it reads an MP3, M4A or any file ffmpeg reads without leaving a converted copy next to it. On a real 61 s ElevenLabs MP3 (11 Sorani scenes) it made the same cuts as the hand-made list, to the hundredth of a second. Four new tests in `.github/tests/one-take.test.mjs`.

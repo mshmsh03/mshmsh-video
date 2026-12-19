@@ -5,8 +5,12 @@ import { useVideoConfig } from "remotion";
 // platform it's posted to, so the same components fit 9:16, 16:9, 1:1 and 4:5
 // without retyping positions (styles.md, "Formats and safe zones").
 //
-// "reels" (Reels, TikTok, Shorts): the app covers about the bottom 400 px and
-// the right 140 px, so captions sit higher. "whatsapp": Status covers far less.
+// "reels" (Reels, TikTok, Shorts): the apps lay their name, caption and buttons
+// over the bottom and the right edge, and a bar over the top. Two lines of
+// captions end above y 1330, the chapter label sits below YouTube's top 288 px,
+// and the right margin is wider. An ad on Meta or YouTube keeps the bottom 672 px
+// clear: styles.md, "Vertical safe zones", has each platform's numbers and source.
+// "whatsapp": WhatsApp publishes no safe zone; captions sit lower there by choice.
 // "landscape" and "feed" need no app margin.
 export type Platform = "reels" | "whatsapp" | "landscape" | "feed";
 
@@ -46,7 +50,8 @@ export const layoutFor = (
   if (ratio > 1.5) {
     const p = platform ?? "whatsapp";
     const reels = p === "reels";
-    const captionTop = (reels ? 1300 : 1470) * k;
+    // Two lines at 64 px and line height 1.18 take 151 px: from 1176 they end at 1327.
+    const captionTop = (reels ? 1176 : 1470) * k;
     return {
       width,
       height,
@@ -54,7 +59,7 @@ export const layoutFor = (
       platform: p,
       left: 100 * k,
       right: (reels ? 160 : 100) * k,
-      chapterTop: (reels ? 200 : 180) * k,
+      chapterTop: (reels ? 288 : 180) * k,
       visualTop: 300 * k,
       visualBottom: captionTop - 70 * k,
       captionTop,

@@ -3,13 +3,15 @@
 // EPERM), then runs review-check.mjs on the result. Run from the project root:
 //
 //   node scripts/render.mjs [CompositionId] [--draft] [--name reel] [--no-check]
-//     [-- <extra remotion render flags>]
+//     [--print-command] [-- <extra remotion render flags>]
 //
 // --draft renders at half size and lower quality, about 3 times faster: enough
 // to watch on a phone and send for comments while the person is still
 // steering. Final renders are full size. --browser-executable <path> (or
 // REMOTION_BROWSER_EXECUTABLE) uses a Chrome already on the machine; so does a
 // machine where Remotion can't download its own (find-browser.mjs).
+// The file is BT.709 in the video range and tagged so, which is what YouTube and
+// phone players expect; --print-command shows the render command and stops.
 
 import { execFileSync, execSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, statSync } from "node:fs";
@@ -45,6 +47,7 @@ const name = takeFlag("name");
 const browserExecutable = pickBrowser(takeFlag("browser-executable"));
 const draft = argv.includes("--draft");
 const check = !argv.includes("--no-check");
+const printOnly = argv.includes("--print-command");
 const composition = argv.find((a) => !a.startsWith("--")) ?? "StoryVideo";
 // The name becomes a file in out/, so it must be a plain file name: no folders,
 // nothing that climbs out of out/.
@@ -57,8 +60,7 @@ for (const [flag, value] of [["--name", name], ["the composition id", compositio
 const base = `${name ?? composition}${draft ? "-draft" : ""}`;
 const baseRe = base.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-mkdirSync("out", { recursive: true });
-const taken = readdirSync("out")
+const taken = (existsSync("out") ? readdirSync("out") : [])
   .map((f) => f.match(new RegExp(`^${baseRe}-v(\\d+)\\.mp4$`))?.[1])
   .filter(Boolean)
   .map(Number);
@@ -67,7 +69,20 @@ const output = `out/${base}-v${Math.max(0, ...taken) + 1}.mp4`;
 const args = ["remotion", "render", composition, output];
 if (draft) args.push("--scale=0.5", "--crf=28");
 if (browserExecutable) args.push(`--browser-executable=${browserExecutable}`);
+// Remotion 4 leaves the colour untagged, or tags it full range and BT.601, and
+// players then shift it: a brand orange moved about 10 levels in a test. BT.709
+// becomes Remotion's default only in 5.0. A flag the person passes after -- wins,
+// and a codec other than H.264 or H.265 keeps its own pixel format.
+const given = (flag) => extra.some((a) => a === flag || a.startsWith(`${flag}=`));
+const codec = extra.find((a) => a.startsWith("--codec="))?.slice(8) ?? "h264";
+if (!given("--color-space")) args.push("--color-space=bt709");
+if (!given("--pixel-format") && /^h26[45]$/.test(codec)) args.push("--pixel-format=yuv420p");
 args.push(...extra);
+if (printOnly) {
+  console.log(["npx", ...args].join(" "));
+  process.exit(0);
+}
+mkdirSync("out", { recursive: true });
 const started = Date.now();
 npx(args, { stdio: "inherit" });
 if (!existsSync(output)) {

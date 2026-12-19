@@ -16,6 +16,8 @@ jobs:
           node-version: 22
       - name: Every script parses
         run: for f in skills/mshmsh-video/scripts/*.mjs .github/*.mjs .github/tests/*.mjs; do node --check "$f"; done
+      - name: ffmpeg, for the checks on a rendered file
+        run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
       - name: The tests pass
         run: node --test .github/tests/*.test.mjs
       - name: The Python scripts compile

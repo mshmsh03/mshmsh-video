@@ -196,7 +196,8 @@ F5 voices (toolbox.md, "Voice" and "Sorani voices").
   older `fadeUp`, `popIn` (sticker slap with overshoot), `appear`.
 - Layout comes from `useLayout()`. For 1080×1920 on WhatsApp: chapter label at
   y 180, visuals between 300 and 1400, captions from 1470, 100 px side margins;
-  on Reels the captions move up to 1300 and the right margin widens to 160.
+  on Reels the captions start at y 1176 (two lines end above y 1330), the
+  chapter label moves down to y 288, and the right margin widens to 160.
   Headlines are at least 84 px; supporting text at least 44 px.
 - Caption pages: `Narration` breaks pages at punctuation, splits a phrase
   longer than `maxChars` (26 by default) into pages of even length, and
@@ -208,11 +209,13 @@ F5 voices (toolbox.md, "Voice" and "Sorani voices").
   side margins and the visuals between y 160 and 840. `useLayout()` gives
   these numbers by default in landscape (with 120 px margins).
 - **Platform safe zones.** Instagram Reels, TikTok and Shorts lay their own
-  username, caption and buttons over roughly the bottom 400 px and the right
-  140 px. With `platform: "reels"` in `Root.tsx` (`--platform reels`),
+  username, caption and buttons over the bottom and the right edge (each
+  platform's numbers, ads included: styles.md, "Vertical safe zones").
+  With `platform: "reels"` in `Root.tsx` (`--platform reels`),
   `Narration`, `ChapterLabel`, `FreezeScene` and the rest move up and in by
   themselves; keep your own stickers off the right edge and words above y 1330
-  (review-check flags a `top` below that). WhatsApp Status covers far less.
+  (review-check flags a `top` below that, and a `captionTop` whose second
+  line would end below it). WhatsApp publishes no safe zone.
   Tell the person to turn off the app's auto-captions and not to add the app's
   music on top.
 
