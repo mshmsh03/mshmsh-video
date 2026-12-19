@@ -21,7 +21,11 @@ node <skill>/scripts/setup-project.mjs <projects>/<video-name> --format 9:16 --p
 #   --script sorani | arabic               a font with the Arabic-script letters, right-to-left story
 #   --brand <brands>/<brand>/brand.json    the brand's colours, fonts and logo (updates.md)
 #   --no-kokoro                            skip the Kokoro package (an Edge, Sorani or no-voice video)
+#   --template-look                        the template's own look (only for the funny story it was made for)
 ```
+
+Setup stops before it installs anything when neither `design.md` nor the brand kit names
+the fonts: write the "Fonts:" line first (storyboard-and-gates.md, design.md template).
 
 It scaffolds a blank Remotion project around what is already in the folder
 (the plan files `brief.md`, `design.md` and `STORYBOARD.md`, and the person's

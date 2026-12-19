@@ -1,6 +1,6 @@
 # Changelog
 
-## 2026-12-19, measured checks: reading speed, flashes, colour, the safe zone and Kurdish line height
+## 2026-12-19, measured checks: reading speed, flashes, colour, the safe zone, Kurdish line height and fonts chosen
 
 A research round on design for video (sources in each guide) found four things the skill could not see, each measured on the owner's own renders or the template's numbers.
 
@@ -9,7 +9,8 @@ A research round on design for video (sources in each guide) found four things t
 - **Reading speed.** A scene whose captions run over 20 characters a second (Netflix's limit for adults; 17 for children) gets a note: slow the voice or cut words.
 - **The safe zone.** On Reels the template's captions started at y 1300, so two lines ended at y 1451, inside the area the apps cover; the check looked only at the top. Captions now start at y 1176 (two lines end at 1327), the chapter label sits at y 288 (YouTube keeps the top 288 px), a `captionTop` is measured by its bottom, and `styles.md` gives each platform's published numbers with its source, ads included.
 - **Room between Kurdish and Arabic lines.** Measured in Chrome with the template's Sorani font (IBM Plex Sans Arabic 700 at 64 px): a Sorani line's ink is 90 px tall against 59 for English, and at the template's line height of 1.18 two Sorani lines' letters overlapped by 25 px; at 1.6 they clear. Captions and titles in Arabic script now take 1.6, and a right-to-left caption moves up by what its taller lines add, so two lines still end above y 1330 on Reels.
-- Tests: `.github/tests/review-check.test.mjs`, 7 tests that failed before the change; 12 wrong versions planted on purpose were each caught. CI installs ffmpeg so the checks on a rendered file run there too.
+- **No template look by accident.** The template's fonts, Space Grotesk and JetBrains Mono, are on the skill's own list of where generated videos land, yet setup wrote them into every project whose `design.md` named no fonts, with only a note. Setup now stops before it installs anything, and says what to write; `--template-look` keeps the template's look on purpose, for the funny story it was made for. Two tests in `setup-lib.test.mjs` failed first; a third checks that fonts in `design.md` or the brand kit, or `--template-look`, get past the stop. All three run offline.
+- Tests: `.github/tests/review-check.test.mjs`, 7 tests that failed before the change; 18 wrong versions planted on purpose (6 of them in setup) were each caught. CI installs ffmpeg so the checks on a rendered file run there too.
 
 ## 2026-12-13, a take from any voice website, and what a Sorani promo taught
 

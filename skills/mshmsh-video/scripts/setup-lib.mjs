@@ -4,6 +4,32 @@
 import { existsSync, readdirSync, renameSync, statSync } from "node:fs";
 import { join } from "node:path";
 
+// design.md's "Palette:" and "Fonts:" lines (storyboard-and-gates.md, template).
+export const parseDesignText = (text) => {
+  const line = (label) => text.match(new RegExp(`^\\s*-\\s*${label}\\s*:(.*)$`, "im"))?.[1] ?? "";
+  const named = {};
+  for (const m of line("Palette").matchAll(/([A-Za-z][\w-]*)\s+(#[0-9a-fA-F]{6}|#[0-9a-fA-F]{3})\b/g)) {
+    const key = m[1].toLowerCase();
+    // "text #F4EFE6 on green and #1B1A17 on paper": "and" names nothing.
+    if (["and", "or", "on", "with", "plus", "then", "for", "the", "a", "an", "to", "of"].includes(key)) continue;
+    if (!(key in named)) named[key] = m[2].toUpperCase();
+  }
+  const fontsLine = line("Fonts");
+  const NAME = "([A-Z][A-Za-z0-9]*(?: [A-Z][A-Za-z0-9]*)*)";
+  const after = (words) => fontsLine.match(new RegExp(`(?:${words})s?\\s+${NAME}`))?.[1];
+  const scriptPart = fontsLine.match(/script[^;]*/i)?.[0] ?? "";
+  const fonts = {
+    heading: after("[Hh]eadline|[Hh]eading|[Tt]itle|[Dd]isplay"),
+    body: after("[Bb]ody|[Tt]ext"),
+    mono: fontsLine.match(new RegExp(`${NAME.slice(0, -1)} (?:Mono|Code))\\b`))?.[1],
+    script:
+      scriptPart.match(/\(([A-Z][\w ]+)\)/)?.[1] ??
+      (/sorani|kurdish/i.test(scriptPart) ? "IBM Plex Sans Arabic" : /arabic/i.test(scriptPart) ? "Noto Kufi Arabic" : undefined),
+  };
+  for (const k of Object.keys(fonts)) if (!fonts[k]) delete fonts[k];
+  return { named, fonts, kurdish: /sorani|kurdish/i.test(scriptPart) };
+};
+
 // What create-video writes into a new project. A folder that has one of these
 // but no package.json holds something else, so setup refuses it. public/ is
 // not on the list: SKILL.md has the person's photos put in public/photos
