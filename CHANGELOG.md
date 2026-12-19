@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-19, captions that follow the voice word by word, in every language
+
+Kokoro, Pocket, Supertonic, Gemini, the Sorani voices and every recording outside English give no word times, so make-voice spread each line's words over the gaps between pauses. Measured on five narrations with known word starts (Edge's own word boundaries in English, Arabic, Persian and Turkish, and a Sorani voice's letter lengths), that guess, at its very best, put half the words 64 to 160 ms off and the worst 5% 178 to 344 ms off. A caption that lights a word a sixth of a second early or late reads as out of sync.
+
+- **`scripts/align-words.py`** aligns the script's own words to the voice with Whisper's attention (faster-whisper, MIT): nothing is misheard, and the language needs no recognizer of its own. Whisper has no Kurdish, so Sorani aligns as Persian, which shares its letters. With Whisper small, half the words land within 25 to 40 ms and 95% within 90 to 124 ms, in all five languages, Sorani at 40 and 124. The same narrations through make-voice end to end gave the same numbers.
+- **make-voice** sends every scene still timed from the pauses to it in one run (the model loads once), a reused scene too, and keeps the pause timing when faster-whisper is missing (it prints the install line), for a scene over 30 s, or where `say` and `text` differ in word count. `voice.json` now says how each scene was timed (`timedBy`). The language comes from `"lang"`, else the voice name (Edge's prefix, Kokoro and Pocket English, f5: and mms: Sorani), else the script the line is written in. `"align": false` turns it off; `"alignModel": "base"` (145 MB against 480) is as good except in Sorani.
+- **doctor.mjs** says whether captions will be aligned.
+- Found on the way: faster-whisper 1.2.1's own audio decoder breaks on PyAV 19 (an option it no longer takes), so align-words.py decodes with PyAV directly. Plain recognition was no substitute: it lost a third of the Persian words.
+- Tests: `.github/tests/align-words.test.mjs`, 12 tests with a stand-in aligner (no model in CI) that failed before the change; 30 wrong versions planted on purpose were each caught. The real alignment maths is checked by a local measurement, where three planted mistakes showed (medians from about 35 ms up to 200 ms and 5 s).
+
 ## 2026-12-19, measured checks: reading speed, flashes, colour, the safe zone, Kurdish line height and fonts chosen
 
 A research round on design for video (sources in each guide) found four things the skill could not see, each measured on the owner's own renders or the template's numbers.

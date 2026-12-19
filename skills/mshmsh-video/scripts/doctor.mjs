@@ -57,6 +57,13 @@ if (isEdge) {
   if (edge?.status === 0) ok("Edge TTS", `for ${voiceName}`);
   else fail("Edge TTS", `${voiceName} needs it: ${PYTHON} -m pip install edge-tts`);
 }
+// Every other voice gives no word times: make-voice aligns its words to the
+// voice (align-words.py) when faster-whisper is installed, else they are
+// estimated from the pauses.
+if (voiceName && !isEdge && story?.align !== false) {
+  if (run(PYTHON, ["-c", "import faster_whisper"])?.status === 0) ok("Word alignment", "faster-whisper: captions follow the voice word by word");
+  else warn("Word alignment", `captions timed from the pauses, a guess: ${PYTHON} -m pip install faster-whisper aligns them to the voice (Whisper small, about 480 MB once)`);
+}
 if (isRaw) {
   const venv = WIN ? "tts/.venv/Scripts/python.exe" : "tts/.venv/bin/python";
   const spoken = (story?.scenes ?? []).filter((s) => existsSync(`out/voice-raw/${s.id}.flac`)).length;

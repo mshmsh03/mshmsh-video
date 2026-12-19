@@ -91,8 +91,8 @@ F5 voices (toolbox.md, "Voice" and "Sorani voices").
 
 | File | Role |
 | --- | --- |
-| `src/story/story.json` | the script: scenes (`text`/`say`, `lead`/`hold`, `enter`, `silence`, `board`), voice, speed, `music`, `direction`; for some voices `lang` (Supertonic), `voiceStyle` and `voiceModel` (Gemini) |
-| `scripts/make-voice.mjs` | TTS per scene (Kokoro; `supertonic:F2`, `pocket:alba` or `pocket:me.wav`, `gemini:Charon` through `voice-engines.mjs`; Edge for a voice like `ar-IQ-RanaNeural`; for `f5:studio-male`, the Sorani files from `tts/speak_story.py`; `--draft` for silent estimated timings) → `public/voice/<id>.wav` + `src/story/voice.json` (durations, word timings, each scene's overlap). Re-speaks only the scenes whose words, voice or speed changed; `--fresh` re-speaks all. |
+| `src/story/story.json` | the script: scenes (`text`/`say`, `lead`/`hold`, `enter`, `silence`, `board`), voice, speed, `music`, `direction`; for some voices `lang` (Supertonic; also the language a recording is aligned in), `voiceStyle` and `voiceModel` (Gemini); `align`, `alignModel` (word alignment) |
+| `scripts/make-voice.mjs` | TTS per scene (Kokoro; `supertonic:F2`, `pocket:alba` or `pocket:me.wav`, `gemini:Charon` through `voice-engines.mjs`; Edge for a voice like `ar-IQ-RanaNeural`; for `f5:studio-male`, the Sorani files from `tts/speak_story.py`; `--draft` for silent estimated timings) → `public/voice/<id>.wav` + `src/story/voice.json` (durations, word timings and how each scene was timed, each scene's overlap). Words the voice gives no times for are aligned to it by `align-words.py` when faster-whisper is installed. Re-speaks only the scenes whose words, voice or speed changed; `--fresh` re-speaks all. |
 | `scripts/gemini-take.mjs`, `scripts/split-take.mjs` | the whole script as one take, from a Gemini request (the free tier allows about ten a day) or a voice website's download, kept in `out/voice-takes/`, then cut per scene into `out/voice-raw/<id>.wav` for `"voice": "recorded"` (toolbox.md, "Gemini" and the ElevenLabs row) |
 | `src/story/voice.ts` | `sceneVoice`, `wordAt`, `voiceEnd`, `overlapOf`, `IS_DRAFT_VOICE` |
 | `src/story/scenes.tsx` | **the file you write per video:** one component per scene id. A missing id plays as a placeholder. |
@@ -334,9 +334,11 @@ You can't hear the video, so measure it and look at frames:
 
 ## Pitfalls we already hit
 
-- **Captions stretched over a second.** The voice script matches pauses to
-  punctuation with a small alignment. Abbreviations like "Mr." are excluded, and
-  you should write "Mister" in `say` anyway. If a word still takes over a second,
+- **Captions stretched over a second.** Without faster-whisper (toolbox.md,
+  `align-words.py`), the voice script matches pauses to punctuation with a
+  small alignment; with it, the words are aligned to the voice and this
+  mostly goes away. The pause matching skips abbreviations like "Mr.",
+  and you should write "Mister" in `say` anyway. If a word still takes over a second,
   check `make-voice.mjs`'s "x/y breaks" line and rephrase. Long Sorani words
   («وردەکارییەکان», 13 letters) really do take a second or a little more; if
   every break matched, that is fine.

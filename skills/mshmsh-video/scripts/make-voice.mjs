@@ -23,6 +23,11 @@
 //   Supertonic 3 ("supertonic:F2") and Gemini ("gemini:Charon"): see
 //   voice-engines.mjs. Words are timed from the pauses, as for Kokoro.
 //
+// - Words timed from the pauses are a guess. When faster-whisper is installed
+//   (`python -m pip install faster-whisper`), align-words.py aligns them to the
+//   voice instead, Sorani as Persian; "align": false in story.json skips it,
+//   "alignModel": "base" takes the smaller model.
+//
 // - Draft (--draft): no voice at all. Each line's length is estimated from its
 //   words and the WAVs are silent, so the Studio preview and the scenes can be
 //   built the moment the script is approved, before a voice is picked or
@@ -41,7 +46,7 @@ import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { decode, engineOf, kokoroSpeaker, makeSpeaker, normalize, speechRange, trim, writeWav } from "./voice-engines.mjs";
+import { decode, engineOf, kokoroSpeaker, makeSpeaker, normalize, speechRange, trim, voiceLang, writeWav } from "./voice-engines.mjs";
 
 // The cleaner and the transcriber load only for a recorded voice.
 const tools = async () => ({ ...(await import("./clean-voice.mjs")), ...(await import("./transcribe.mjs")) });
@@ -275,6 +280,8 @@ const timeWords = (text, pauses, duration, spoken = text) => {
 
 const PYTHON = process.env.PYTHON ?? (process.platform === "win32" ? "python" : "python3");
 const EDGE_SCRIPT = fileURLToPath(new URL("edge-voice.py", import.meta.url));
+// The tests swap in a stand-in aligner through MSHMSH_VIDEO_ALIGNER.
+const ALIGN_SCRIPT = process.env.MSHMSH_VIDEO_ALIGNER ?? fileURLToPath(new URL("align-words.py", import.meta.url));
 
 // Speaks a line through scripts/edge-voice.py and returns when each word is
 // said, in seconds. A speed of 1.1 becomes Edge's rate "+10%".
@@ -459,11 +466,14 @@ for (const [index, scene] of story.scenes.entries()) {
 
   const voiceSeconds = samples.length / sr;
   // Kokoro, Pocket, Supertonic, Gemini and the Sorani voices give no word
-  // times, so they're estimated from the pauses; so are Edge's when `say` and `text` differ in word count. A
-  // draft has no pauses, so its words are spread by length.
+  // times, so they're estimated from the pauses (and aligned to the voice
+  // below, when faster-whisper is installed); so are Edge's when `say` and
+  // `text` differ in word count. A draft has no pauses, so its words are
+  // spread by length.
   const fromTranscript = heard?.length ? (await tools()).alignToScript(scene.text, heard, voiceSeconds) : null;
   const timed = edgeTimed ?? fromTranscript ?? timeWords(scene.text, DRAFT ? [] : findPauses(samples, sr), voiceSeconds, spoken);
   const { captions } = timed;
+  const timedBy = DRAFT ? "draft" : edgeTimed ? "edge" : fromTranscript ? "transcript" : "pauses";
   const matched = DRAFT ? "draft (estimated, silent)" : timed.matched;
   // A scene can hold the voice back with its own "lead" (seconds).
   const durationInFrames = Math.ceil((lead + voiceSeconds + tail + (scene.hold ?? 0)) * fps);
@@ -477,9 +487,80 @@ for (const [index, scene] of story.scenes.entries()) {
     voiceSeconds: Number(voiceSeconds.toFixed(3)),
     startSeconds: Number((cursor / fps).toFixed(3)),
     captions,
+    timedBy,
   });
   console.log(`${scene.id}: ${voiceSeconds.toFixed(2)}s voice, ${durationInFrames} frames, ${matched}`);
   cursor += durationInFrames;
+}
+
+// Words timed from the pauses are a guess: align-words.py (Whisper through
+// faster-whisper) aligns them to the voice, in one run for every such scene so
+// the model loads once. A scene reused from the last run is aligned from its
+// WAV, not spoken again. Captions show `text` and the voice said `say`, so a
+// scene where the two differ in word count keeps the pauses.
+const definitionOf = (id) => story.scenes.find((s) => s.id === id);
+const wordCount = (text) => text.trim().split(/\s+/).length;
+// A voice.json from before scenes recorded how they were timed: as they would be now.
+const wasTimedBy = (scene) =>
+  scene.timedBy ??
+  (EDGE ? "edge" : HUMAN && story.transcribe !== false && ENGLISH(definitionOf(scene.id).text) ? "transcript" : "pauses");
+const toAlign =
+  story.align === false
+    ? []
+    : scenes.filter((scene) => {
+        const definition = definitionOf(scene.id);
+        return wasTimedBy(scene) === "pauses" && wordCount(definition.say ?? definition.text) === wordCount(definition.text);
+      });
+if (toAlign.length) {
+  const model = story.alignModel ?? "small";
+  let aligned = null;
+  try {
+    const jobs = toAlign.map((scene) => {
+      const definition = definitionOf(scene.id);
+      return {
+        id: scene.id,
+        audio: `${AUDIO_DIR}/${scene.id}.wav`,
+        text: (definition.say ?? definition.text).trim(),
+        lang: story.lang ?? voiceLang(story.voice),
+      };
+    });
+    aligned = JSON.parse(
+      execFileSync(PYTHON, [ALIGN_SCRIPT], {
+        input: JSON.stringify({ model, jobs }),
+        stdio: ["pipe", "pipe", "inherit"],
+        env: { ...process.env, HF_HUB_DISABLE_TELEMETRY: "1" },
+        maxBuffer: 1 << 26,
+      }),
+    );
+  } catch (error) {
+    console.log(
+      error.status === 3
+        ? "Words timed from the pauses. To align them to the voice instead: python -m pip install faster-whisper (once; Whisper small downloads about 480 MB the first time)."
+        : `Words timed from the pauses (aligning them failed: ${String(error.message).split("\n")[0]})`,
+    );
+  }
+  for (const scene of toAlign) {
+    const result = aligned?.[scene.id];
+    if (!result) continue;
+    if (!result.words) {
+      console.log(`${scene.id}: words timed from the pauses (${result.skipped})`);
+      continue;
+    }
+    const shown = definitionOf(scene.id).text.trim().split(/\s+/);
+    if (result.words.length !== shown.length) continue;
+    scene.captions = shown.map((word, k) => {
+      const [start, end] = result.words[k];
+      return {
+        text: (k === 0 ? "" : " ") + word,
+        startMs: Math.round(start * 1000),
+        endMs: Math.round(end * 1000),
+        timestampMs: Math.round(((start + end) / 2) * 1000),
+        confidence: null,
+      };
+    });
+    scene.timedBy = "aligned";
+    console.log(`${scene.id}: ${shown.length} words aligned to the voice (Whisper ${model}, language ${result.as})`);
+  }
 }
 
 const totalFrames = cursor;

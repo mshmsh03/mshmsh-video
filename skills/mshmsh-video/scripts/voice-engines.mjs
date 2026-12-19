@@ -35,6 +35,18 @@ export const engineOf = (voice = "") => {
   return "kokoro";
 };
 
+// The language a voice speaks, where its name tells: Edge's names start with
+// it ("ar-IQ-RanaNeural"), Kokoro's and Pocket's voices speak English, the f5:
+// and mms: voices Sorani. null when the line's own script has to tell
+// (a recording, Supertonic, Gemini).
+export const voiceLang = (voice = "") => {
+  const engine = engineOf(voice);
+  if (engine === "edge") return voice.split("-")[0];
+  if (engine === "kokoro" || engine === "pocket") return "en";
+  if (/^(f5|mms):/.test(voice)) return "ckb";
+  return null;
+};
+
 // --- Audio helpers ---------------------------------------------------------------
 
 // Where the speech starts and ends, keeping a little air around it.
