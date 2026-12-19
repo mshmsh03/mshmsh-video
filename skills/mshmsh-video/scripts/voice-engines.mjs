@@ -24,6 +24,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import { availableParallelism, devNull, homedir, tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { python } from "./python.mjs";
 
 export const engineOf = (voice = "") => {
   if (/^pocket:/.test(voice)) return "pocket";
@@ -468,21 +469,20 @@ const geminiSpeaker = async (voice, { style, model } = {}) => {
 // app's cloud workspace blocks Hugging Face) or isn't installed, the same model
 // runs through Python instead (kokoro-voice.py, model from GitHub).
 // KOKORO_ENGINE=python goes straight to Python.
-const PYTHON = process.env.PYTHON ?? (process.platform === "win32" ? "python" : "python3");
 const KOKORO_PY = fileURLToPath(new URL("kokoro-voice.py", import.meta.url));
 
 export const kokoroSpeaker = () => {
   let tts;
-  let python = process.env.KOKORO_ENGINE === "python";
+  let throughPython = process.env.KOKORO_ENGINE === "python";
   const viaPython = (text, voice, speed) => {
     const out = join(tmpdir(), `kokoro-${process.pid}-${Date.now()}.wav`);
     try {
-      execFileSync(PYTHON, [KOKORO_PY], {
+      execFileSync(python().cmd, [...python().args, KOKORO_PY], {
         input: JSON.stringify({ voice, speed, lines: [{ text, out }] }),
         stdio: ["pipe", "inherit", "inherit"],
       });
     } catch (error) {
-      throw new Error(`Kokoro through Python failed (${PYTHON} ${KOKORO_PY}). It needs: ${PYTHON} -m pip install kokoro-onnx soundfile\n${error.message}`);
+      throw new Error(`Kokoro through Python failed (${python().name} ${KOKORO_PY}). It needs: ${python().name} -m pip install kokoro-onnx soundfile\n${error.message}`);
     }
     const audio = parseWav(readFileSync(out));
     rmSync(out, { force: true });
@@ -490,7 +490,7 @@ export const kokoroSpeaker = () => {
   };
   return {
     speak: async (text, voice, speed = 1) => {
-      if (!python) {
+      if (!throughPython) {
         try {
           if (!tts) {
             const { KokoroTTS } = await import("kokoro-js");
@@ -501,7 +501,7 @@ export const kokoroSpeaker = () => {
         } catch (error) {
           if (tts) throw error;
           console.log(`  kokoro-js couldn't load (${error.message.split("\n")[0]}): using Kokoro through Python instead`);
-          python = true;
+          throughPython = true;
         }
       }
       return viaPython(text, voice, speed);

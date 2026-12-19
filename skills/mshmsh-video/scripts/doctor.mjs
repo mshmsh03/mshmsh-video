@@ -12,6 +12,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { homedir, platform as osPlatform } from "node:os";
 import { join, relative } from "node:path";
 import { engineOf, KURDISH_LETTERS, licenceOf, MODELS, POCKET_MODEL, SUPERTONIC_MODEL } from "./voice-engines.mjs";
+import { python } from "./python.mjs";
 
 const results = [];
 const ok = (what, detail = "") => results.push(["✔", what, detail]);
@@ -51,18 +52,18 @@ const story = readJson("src/story/story.json");
 const voiceName = story?.voice ?? "";
 const isEdge = /^[a-z]{2,3}-.+Neural$/.test(voiceName);
 const isRaw = /^(f5|mms):/.test(voiceName);
-const PYTHON = process.env.PYTHON ?? (WIN ? "python" : "python3");
+const py = python();
 if (isEdge) {
-  const edge = run(PYTHON, ["-c", "import edge_tts"]);
+  const edge = run(py.cmd, [...py.args, "-c", "import edge_tts"]);
   if (edge?.status === 0) ok("Edge TTS", `for ${voiceName}`);
-  else fail("Edge TTS", `${voiceName} needs it: ${PYTHON} -m pip install edge-tts`);
+  else fail("Edge TTS", `${voiceName} needs it: ${py.name} -m pip install edge-tts`);
 }
 // Every other voice gives no word times: make-voice aligns its words to the
 // voice (align-words.py) when faster-whisper is installed, else they are
 // estimated from the pauses.
 if (voiceName && !isEdge && story?.align !== false) {
-  if (run(PYTHON, ["-c", "import faster_whisper"])?.status === 0) ok("Word alignment", "faster-whisper: captions follow the voice word by word");
-  else warn("Word alignment", `captions timed from the pauses, a guess: ${PYTHON} -m pip install faster-whisper aligns them to the voice (Whisper small, about 480 MB once)`);
+  if (run(py.cmd, [...py.args, "-c", "import faster_whisper"])?.status === 0) ok("Word alignment", "faster-whisper: captions follow the voice word by word");
+  else warn("Word alignment", `captions timed from the pauses, a guess: ${py.name} -m pip install faster-whisper aligns them to the voice (Whisper small, about 480 MB once)`);
 }
 if (isRaw) {
   const venv = WIN ? "tts/.venv/Scripts/python.exe" : "tts/.venv/bin/python";
@@ -145,7 +146,7 @@ if (!pkg) {
   for (const need of ["@remotion/transitions", "@remotion/media", "@remotion/google-fonts"]) {
     if (!deps[need]) fail(need, "missing: npx remotion add " + need);
   }
-  if (engine === "kokoro" && voiceName && !deps["kokoro-js"]) warn("kokoro-js", `${voiceName} is a Kokoro voice: npm i -D kokoro-js@1.2.1, or the Python route: ${PYTHON} -m pip install kokoro-onnx soundfile (or make-voice --draft for now)`);
+  if (engine === "kokoro" && voiceName && !deps["kokoro-js"]) warn("kokoro-js", `${voiceName} is a Kokoro voice: npm i -D kokoro-js@1.2.1, or the Python route: ${py.name} -m pip install kokoro-onnx soundfile (or make-voice --draft for now)`);
   if (!existsSync(join("node_modules", "remotion"))) fail("node_modules", "not installed: npm install");
 
   const tsconfig = readJson("tsconfig.json");
