@@ -107,6 +107,11 @@ type NarrationProps = {
   readonly scrim?: boolean;
 };
 
+// Words of the caption page not yet spoken. Most viewers watch muted and read
+// ahead: at 0.5 they read at 4.8:1 on the template's background (0.3 gave
+// 2.5:1), and the spoken words still stand apart from them at 3.4:1.
+export const upcomingOpacity = 0.5;
+
 // The narrator's line for a scene, with captions that follow the voice.
 export const Narration: React.FC<NarrationProps> = ({
   id,
@@ -217,7 +222,7 @@ export const Narration: React.FC<NarrationProps> = ({
                       ms >= word.startMs && ms < word.endMs
                         ? colors.accent
                         : colors.text,
-                    opacity: ms >= word.startMs ? 1 : 0.3,
+                    opacity: ms >= word.startMs ? 1 : upcomingOpacity,
                   }}
                 >
                   {word.text.trim()}

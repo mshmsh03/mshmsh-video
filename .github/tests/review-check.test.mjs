@@ -141,3 +141,24 @@ test("a render tagged full range or BT.601 gets a note about its colour, a BT.70
   assert.match(review(dir, old), /BT\.709/);
   assert.doesNotMatch(review(dir, good), /BT\.709/);
 });
+
+test("a caption's words not yet spoken can still be read ahead: at least 4.5:1 on the template's own colours", () => {
+  const narration = readFileSync(join(template, "story", "Narration.tsx"), "utf8");
+  const theme = readFileSync(join(template, "theme.ts"), "utf8");
+  const dim = Number(narration.match(/export const upcomingOpacity = ([\d.]+);/)?.[1]);
+  assert.ok(dim > 0 && dim < 1, "Narration.tsx has no upcomingOpacity constant");
+  assert.match(narration, /opacity: ms >= word\.startMs \? 1 : upcomingOpacity/);
+  const hex = (name) => theme.match(new RegExp(`${name}: "(#[0-9A-Fa-f]{6})"`))?.[1];
+  const [bg, fg] = [hex("background"), hex("text")];
+  assert.ok(bg && fg, "theme.ts has no background or text colour");
+  const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const lum = (c) => {
+    const [r, g, b] = c.map((v) => v / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  // A word at that opacity is the text colour blended over the background.
+  const word = rgb(fg).map((v, i) => v * dim + rgb(bg)[i] * (1 - dim));
+  const ratio = (lum(word) + 0.05) / (lum(rgb(bg)) + 0.05);
+  assert.ok(ratio >= 4.5, `upcoming words at ${dim} read at ${ratio.toFixed(2)}:1`);
+  assert.ok(dim <= 0.6, `at ${dim} the spoken and the upcoming words look alike`);
+});
