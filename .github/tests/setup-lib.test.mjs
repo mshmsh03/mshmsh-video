@@ -123,3 +123,55 @@ test("the checked Sorani fonts are the ones production.md lists", () => {
   const names = listed.replace(/\([^)]*\)/g, "").replace(/ and /g, ", ").split(",").map((name) => name.trim()).filter(Boolean);
   assert.deepEqual([...SORANI_FONTS].sort(), names.sort());
 });
+
+// --- The look is chosen before anything is installed ----------------------------------
+
+test("design.md's Fonts line gives the heading font, and no Fonts line gives none", () => {
+  assert.equal(typeof setup.parseDesignText, "function", "setup-lib.mjs has no parseDesignText");
+  const chosen = setup.parseDesignText("# Design\n- Palette: background #12332F, text #F4EFE6, accent #E8643C\n- Fonts: headline Bricolage Grotesque 800 96 px; body Instrument Sans 400; script support: Kurdish Sorani (Vazirmatn)\n");
+  assert.equal(chosen.fonts.heading, "Bricolage Grotesque");
+  assert.equal(chosen.fonts.body, "Instrument Sans");
+  assert.equal(chosen.fonts.script, "Vazirmatn");
+  assert.equal(chosen.named.accent, "#E8643C");
+  assert.equal(chosen.kurdish, true);
+  assert.equal(setup.parseDesignText("# Design\n- Goal: a calm tribute\n").fonts.heading, undefined);
+});
+
+test("setup stops before installing anything when design.md names no fonts, and says what to do", async (t) => {
+  const root = scratch(t);
+  const project = join(root, "video");
+  put(project, "design.md", "# Design\n- Goal: a calm tribute\n- Palette: background #101010, text #FAFAFA\n");
+  // Without the stop, setup would scaffold a whole project from the internet. A tsconfig.json
+  // with no package.json makes it fail at once on a folder clash instead, so the test stays offline.
+  put(project, "tsconfig.json", "{}");
+  const { spawnSync } = await import("node:child_process");
+  const { fileURLToPath } = await import("node:url");
+  const script = fileURLToPath(new URL("../../skills/mshmsh-video/scripts/setup-project.mjs", import.meta.url));
+  assert.ok(existsSync(script), script);
+  const r = spawnSync(process.execPath, [script, project, "--no-install"], { encoding: "utf8", timeout: 60000 });
+  assert.equal(r.status, 2, `setup carried on (exit ${r.status}): ${(r.stderr + r.stdout).slice(0, 300)}`);
+  assert.doesNotMatch(r.stderr + r.stdout, /already has/, "it went on to the scaffold step");
+  assert.match(r.stderr + r.stdout, /design\.md names no fonts/);
+  assert.match(r.stderr + r.stdout, /--template-look/);
+  assert.equal(existsSync(join(project, "package.json")), false, "it scaffolded a project before stopping");
+});
+
+test("fonts in design.md or the brand kit, or --template-look, get past the stop", async (t) => {
+  const { spawnSync } = await import("node:child_process");
+  const { fileURLToPath } = await import("node:url");
+  const script = fileURLToPath(new URL("../../skills/mshmsh-video/scripts/setup-project.mjs", import.meta.url));
+  // Each folder also has a tsconfig.json, so once past the stop setup fails on the folder clash, offline.
+  const past = (files, args, label) => {
+    const root = scratch(t);
+    const project = join(root, "video");
+    put(project, "tsconfig.json", "{}");
+    for (const [path, text] of Object.entries(files)) put(root, path, text);
+    const r = spawnSync(process.execPath, [script, ...args(project, root), "--no-install"], { encoding: "utf8", timeout: 60000 });
+    const out = r.stderr + r.stdout;
+    assert.doesNotMatch(out, /names no fonts/, `${label}: stopped for fonts`);
+    assert.match(out, /already has tsconfig\.json but no package\.json/, `${label}: ${out.slice(0, 300)}`);
+  };
+  past({ "video/design.md": "# Design\n- Fonts: headline Bricolage Grotesque 800; body Instrument Sans 400\n" }, (p) => [p], "design.md fonts");
+  past({ "brand.json": JSON.stringify({ fonts: { heading: "Rubik" } }) }, (p, root) => [p, "--brand", join(root, "brand.json")], "brand kit fonts");
+  past({}, (p) => ["--template-look", p], "--template-look");
+});

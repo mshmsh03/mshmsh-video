@@ -17,14 +17,17 @@ Adapted from HeyGen's HyperFrames `review.md` and its `check` warnings (Apache-2
    | Floating in a void | at a scene's start or middle, the picture above the captions is empty, or everything in it sits in under 30% of the frame (the hero should fill 40%) | on the render, every scene's start and middle (the last scene is let off: an end card is compact) |
    | Silent film | a video over 15 s that tells something has no music or sound (unless the person asked for silence) | on the render (no audio, silence, loudness) |
    | Narrator not heard | in a narrated video, the lines aren't at least 3 dB louder than the gaps between them: a scene without `<Narration>` plays no voice, and the loudness still passes on the music alone | on the render (a P0) |
-   | Off the safe area | words outside the platform's safe band (styles.md, "Formats and safe zones") | a `top` under y 1330 on Reels; the rest on the phone sheet |
+   | Off the safe area | words outside the platform's safe band (styles.md, "Vertical safe zones") | a `top` under y 1330 on Reels, or a `captionTop` whose second line ends under it; the rest on the phone sheet |
+   | Captions too fast | a scene's captions run over 20 characters a second, spaces counted (Netflix's limit for adults; 17 for children) | from `story.json` and the voice's timings |
+   | Flashing | more than 3 flashes in any second (WCAG 2.3.1): a white flash, slams and stamps repeated fast, quick cuts between bright and dark | on the render, over the whole frame: a reason to look, not a certificate |
+   | Colour shift | the file isn't BT.709 in the video range, so players and YouTube shift its colours (a brand colour by about 10 levels) | on the render (the file's colour tags) |
    | Stale or draft voice | `voice.json` older than the words, or still draft timings | yes |
    | Script tells | scenes over 26 words, "Introducing" first, the banned words, words stretched over 1 s | yes |
    | Render faults | `Math.random()`, CSS animations, `staticFile` paths that don't exist, scenes still placeholders | yes |
 
 2. **The review sheets.** `node scripts/stills.mjs <CompositionId> review` renders every scene just after it starts and at its middle, every seam (just before the transition, its middle, just after), and tiles them into `out/stills/review/scenes.png`, `seams.png` and `phone.png` (the middles at 360 px wide, the size a phone shows them). Open all three. `legend.txt` says which file is which moment.
 3. **Motion between the frames.** For the hero move and the payoff, render 6 to 8 stills across the move (`node scripts/stills.mjs <id> 412 416 420 ...`), or a word spec on each side of it.
-4. **The rendered file.** review-check reports integrated loudness, true peak, the silences and a narrator nobody hears; `scripts/check-audio.mjs` gives speech against music; `scripts/master-audio.mjs` fixes the loudness. You can't hear it; say so.
+4. **The rendered file.** review-check reports integrated loudness, true peak, the silences, a narrator nobody hears and music less than 10 dB under the voice; `scripts/check-audio.mjs` gives speech against music at any moment; render.mjs masters every final render (`scripts/master-audio.mjs`). You can't hear it; say so.
 
 Trust the numbers over your eye where they disagree: a clipped label or a 0.6 s line looks fine on a contact sheet.
 

@@ -3,17 +3,24 @@
 // EPERM), then runs review-check.mjs on the result. Run from the project root:
 //
 //   node scripts/render.mjs [CompositionId] [--draft] [--name reel] [--no-check]
-//     [-- <extra remotion render flags>]
+//     [--no-master] [--print-command] [-- <extra remotion render flags>]
 //
 // --draft renders at half size and lower quality, about 3 times faster: enough
 // to watch on a phone and send for comments while the person is still
 // steering. Final renders are full size. --browser-executable <path> (or
 // REMOTION_BROWSER_EXECUTABLE) uses a Chrome already on the machine; so does a
 // machine where Remotion can't download its own (find-browser.mjs).
+// The file is BT.709 in the video range and tagged so, which is what YouTube and
+// phone players expect; --print-command shows the render command and stops.
+// A final render's sound is then mastered (master-audio.mjs: about -14 LUFS,
+// true peak under -1 dBTP), and out/<name>-vN-master.mp4 is the file to deliver
+// and the one review-check reads. A draft isn't mastered; --no-master keeps the
+// render as it is, for a mix that is mastered elsewhere.
 
 import { execFileSync, execSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { pickBrowser } from "./find-browser.mjs";
 
 // On Windows npx is a .cmd file, and Node only runs those through cmd.exe,
@@ -45,6 +52,7 @@ const name = takeFlag("name");
 const browserExecutable = pickBrowser(takeFlag("browser-executable"));
 const draft = argv.includes("--draft");
 const check = !argv.includes("--no-check");
+const printOnly = argv.includes("--print-command");
 const composition = argv.find((a) => !a.startsWith("--")) ?? "StoryVideo";
 // The name becomes a file in out/, so it must be a plain file name: no folders,
 // nothing that climbs out of out/.
@@ -57,8 +65,7 @@ for (const [flag, value] of [["--name", name], ["the composition id", compositio
 const base = `${name ?? composition}${draft ? "-draft" : ""}`;
 const baseRe = base.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-mkdirSync("out", { recursive: true });
-const taken = readdirSync("out")
+const taken = (existsSync("out") ? readdirSync("out") : [])
   .map((f) => f.match(new RegExp(`^${baseRe}-v(\\d+)\\.mp4$`))?.[1])
   .filter(Boolean)
   .map(Number);
@@ -67,9 +74,25 @@ const output = `out/${base}-v${Math.max(0, ...taken) + 1}.mp4`;
 const args = ["remotion", "render", composition, output];
 if (draft) args.push("--scale=0.5", "--crf=28");
 if (browserExecutable) args.push(`--browser-executable=${browserExecutable}`);
+// Remotion 4 leaves the colour untagged, or tags it full range and BT.601, and
+// players then shift it: a brand orange moved about 10 levels in a test. BT.709
+// becomes Remotion's default only in 5.0. A flag the person passes after -- wins,
+// and a codec other than H.264 or H.265 keeps its own pixel format.
+const given = (flag) => extra.some((a) => a === flag || a.startsWith(`${flag}=`));
+const codec = extra.find((a) => a.startsWith("--codec="))?.slice(8) ?? "h264";
+if (!given("--color-space")) args.push("--color-space=bt709");
+if (!given("--pixel-format") && /^h26[45]$/.test(codec)) args.push("--pixel-format=yuv420p");
 args.push(...extra);
+if (printOnly) {
+  console.log(["npx", ...args].join(" "));
+  process.exit(0);
+}
+mkdirSync("out", { recursive: true });
 const started = Date.now();
-npx(args, { stdio: "inherit" });
+// The tests swap in a stand-in renderer through MSHMSH_VIDEO_RENDERER.
+const renderer = process.env.MSHMSH_VIDEO_RENDERER;
+if (renderer) execFileSync(process.execPath, [renderer, ...args.slice(1)], { stdio: "inherit" });
+else npx(args, { stdio: "inherit" });
 if (!existsSync(output)) {
   // Windows: the rename at the end can fail while a player holds a file open.
   const pending = readdirSync("out").find((f) => f.startsWith(`${base}-v`) && f.includes("remotion-in-progress"));
@@ -81,7 +104,17 @@ const seconds = Number(probe.stdout);
 const mb = statSync(output).size / 1024 / 1024;
 console.log(`\n${output}  ${Number.isFinite(seconds) && seconds > 0 ? `${seconds.toFixed(2)} s, ` : ""}${mb.toFixed(1)} MB, rendered in ${((Date.now() - started) / 1000).toFixed(0)} s${draft ? " (draft: half size)" : ""}`);
 
+const here = dirname(fileURLToPath(import.meta.url));
+let deliver = output;
+if (!draft && !argv.includes("--no-master")) {
+  console.log("");
+  const mastered = output.replace(/\.mp4$/, "-master.mp4");
+  const master = spawnSync(process.execPath, [join(here, "master-audio.mjs"), output], { stdio: "inherit" });
+  if (master.status === 0 && existsSync(mastered)) deliver = mastered;
+  else console.log(`\nThe sound was not mastered (see above), so ${output} is the file to check. Once that is fixed: node scripts/master-audio.mjs ${output}`);
+}
 if (check) {
   console.log("");
-  spawnSync(process.execPath, ["scripts/review-check.mjs", output], { stdio: "inherit" });
+  spawnSync(process.execPath, [join(here, "review-check.mjs"), deliver], { stdio: "inherit" });
 }
+console.log(`\nThe file to deliver: ${deliver}`);

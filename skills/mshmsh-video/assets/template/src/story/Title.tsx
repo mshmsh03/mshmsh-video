@@ -6,7 +6,7 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
-import { useLayout } from "../layout";
+import { captionLineHeight, useLayout } from "../layout";
 import { colors, headingFont } from "../theme";
 import { ease } from "./motion";
 import { dirOf, isRtl } from "./text";
@@ -98,7 +98,7 @@ export const Title: React.FC<TitleProps> = ({
         fontFamily: headingFont,
         fontSize: size ?? layout.titleSize,
         fontWeight: weight,
-        lineHeight: 1.05,
+        lineHeight: isRtl(text) ? captionLineHeight.arabic : 1.05,
         letterSpacing: isRtl(text) ? "normal" : "-0.02em",
         color,
         opacity:

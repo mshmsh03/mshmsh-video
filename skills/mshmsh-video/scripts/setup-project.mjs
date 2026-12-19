@@ -9,11 +9,13 @@
 //     [--format 9:16|16:9|1:1|4:5] [--platform reels|whatsapp|landscape|feed]
 //     [--script latin|arabic|sorani] [--script-font IBMPlexSansArabic]
 //     [--brand <brands>/<client>/brand.json] [--local-fonts] [--no-kokoro]
-//     [--no-sherpa] [--google-fonts] [--no-install] [--update]
+//     [--no-sherpa] [--google-fonts] [--no-install] [--update] [--template-look]
 //
-// The look comes from the project's design.md when it is already written
-// (its "Palette:" and "Fonts:" lines), else from the brand kit, else the
-// template's. --local-fonts downloads the font files into public/fonts, so a
+// The look comes from the project's design.md (its "Palette:" and "Fonts:"
+// lines), else from the brand kit. With neither naming a font, setup stops
+// before it installs anything: the template's own look (Space Grotesk on
+// near-black) is where generated videos land, so it is used only when asked
+// for with --template-look. --local-fonts downloads the font files into public/fonts, so a
 // render never needs the internet; it is turned on by itself when Google Fonts
 // can't be reached from this machine (--google-fonts keeps Google Fonts anyway).
 //
@@ -28,7 +30,7 @@ import { createRequire } from "node:module";
 import { basename, dirname, extname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { writeSfx } from "./make-sfx.mjs";
-import { lacksSorani, moveScaffoldIn, scaffoldClash, subsetsFor } from "./setup-lib.mjs";
+import { lacksSorani, moveScaffoldIn, parseDesignText, scaffoldClash, subsetsFor } from "./setup-lib.mjs";
 
 const SKILL = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const TEMPLATE = join(SKILL, "assets", "template", "src");
@@ -38,8 +40,8 @@ const flag = (name, fallback) => {
   return i < 0 ? fallback : argv[i + 1];
 };
 const has = (name) => argv.includes(`--${name}`);
-const target = argv.find((a, i) => !a.startsWith("--") && !(argv[i - 1]?.startsWith("--") && !["--update", "--no-kokoro", "--no-sherpa", "--no-install", "--local-fonts", "--google-fonts"].includes(argv[i - 1])));
-if (!target) throw new Error("Usage: setup-project.mjs <project-dir> [--format 9:16] [--platform reels] [--script sorani] [--brand brand.json] [--update]");
+const target = argv.find((a, i) => !a.startsWith("--") && !(argv[i - 1]?.startsWith("--") && !["--update", "--no-kokoro", "--no-sherpa", "--no-install", "--local-fonts", "--google-fonts", "--template-look"].includes(argv[i - 1])));
+if (!target) throw new Error("Usage: setup-project.mjs <project-dir> [--format 9:16] [--platform reels] [--script sorani] [--brand brand.json] [--update] [--template-look]");
 const DIR = resolve(target);
 const FORMAT = flag("format", "9:16");
 const SIZES = { "9:16": [1080, 1920], "16:9": [1920, 1080], "1:1": [1080, 1080], "4:5": [1080, 1350] };
@@ -65,6 +67,24 @@ const npm = (args, cwd) =>
     ? execSync(`npm ${args.join(" ")}`, { cwd, stdio: "inherit" })
     : execFileSync("npm", args, { cwd, stdio: "inherit" });
 const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
+const parseDesign = (path) => (existsSync(path) ? parseDesignText(readFileSync(path, "utf8")) : null);
+
+// 0. The look is chosen before anything is installed. A new project needs its
+// fonts named in design.md or the brand kit; the template's own look comes
+// only with --template-look (it was made for the funny "life with Claude"
+// story, and is on the banned list for anything else).
+if (!existsSync(join(DIR, "src", "theme.ts")) && !has("template-look")) {
+  const designFonts = parseDesign(join(DIR, "design.md"))?.fonts;
+  const brandFonts = BRAND_PATH && existsSync(BRAND_PATH) ? readJson(BRAND_PATH).fonts : null;
+  if (!designFonts?.heading && !brandFonts?.heading) {
+    console.error(
+      `design.md names no fonts, so setup stopped before installing anything. Add a "Fonts:" line to ${join(DIR, "design.md")} ` +
+        `(for example "- Fonts: headline Bricolage Grotesque 800; body Instrument Sans 400"; storyboard-and-gates.md, design.md template), ` +
+        `or pass --brand with a brand kit that has fonts, or --template-look to use the template's own look on purpose.`,
+    );
+    process.exit(2);
+  }
+}
 
 // 1. Remotion itself. The folder may already hold the plan (brief.md,
 // design.md, STORYBOARD.md...) and the person's photos in public/photos:
@@ -187,33 +207,6 @@ const pickWeights = (info, wanted) => {
   return picked.length ? picked : available.slice(0, 2);
 };
 
-// design.md's "Palette:" and "Fonts:" lines (storyboard-and-gates.md, template).
-const parseDesign = (path) => {
-  if (!existsSync(path)) return null;
-  const text = readFileSync(path, "utf8");
-  const line = (label) => text.match(new RegExp(`^\\s*-\\s*${label}\\s*:(.*)$`, "im"))?.[1] ?? "";
-  const named = {};
-  for (const m of line("Palette").matchAll(/([A-Za-z][\w-]*)\s+(#[0-9a-fA-F]{6}|#[0-9a-fA-F]{3})\b/g)) {
-    const key = m[1].toLowerCase();
-    // "text #F4EFE6 on green and #1B1A17 on paper": "and" names nothing.
-    if (["and", "or", "on", "with", "plus", "then", "for", "the", "a", "an", "to", "of"].includes(key)) continue;
-    if (!(key in named)) named[key] = m[2].toUpperCase();
-  }
-  const fontsLine = line("Fonts");
-  const NAME = "([A-Z][A-Za-z0-9]*(?: [A-Z][A-Za-z0-9]*)*)";
-  const after = (words) => fontsLine.match(new RegExp(`(?:${words})s?\\s+${NAME}`))?.[1];
-  const scriptPart = fontsLine.match(/script[^;]*/i)?.[0] ?? "";
-  const fonts = {
-    heading: after("[Hh]eadline|[Hh]eading|[Tt]itle|[Dd]isplay"),
-    body: after("[Bb]ody|[Tt]ext"),
-    mono: fontsLine.match(new RegExp(`${NAME.slice(0, -1)} (?:Mono|Code))\\b`))?.[1],
-    script:
-      scriptPart.match(/\(([A-Z][\w ]+)\)/)?.[1] ??
-      (/sorani|kurdish/i.test(scriptPart) ? "IBM Plex Sans Arabic" : /arabic/i.test(scriptPart) ? "Noto Kufi Arabic" : undefined),
-  };
-  for (const k of Object.keys(fonts)) if (!fonts[k]) delete fonts[k];
-  return { named, fonts, kurdish: /sorani|kurdish/i.test(scriptPart) };
-};
 const mix = (a, b, t) => {
   const rgb = (h) => (h.length === 4 ? [...h.slice(1)].map((c) => parseInt(c + c, 16)) : [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
   const [x, y] = [rgb(a), rgb(b)];
@@ -263,7 +256,7 @@ const themePath = join(DIR, "src", "theme.ts");
 if (!existsSync(themePath)) {
   const design = parseDesign(join(DIR, "design.md"));
   const fonts = { heading: "Space Grotesk", mono: "JetBrains Mono", ...(brand?.fonts ?? {}), ...(design?.fonts ?? {}) };
-  if (!design?.fonts?.heading && !brand?.fonts?.heading) notes.push("No design.md fonts: theme.ts has the template's look (Space Grotesk, near-black), which is on the banned list for anything but the funny story. Write design.md first, or edit theme.ts.");
+  if (!design?.fonts?.heading && !brand?.fonts?.heading) notes.push("theme.ts has the template's own look (--template-look: Space Grotesk on near-black), which is on the banned list for anything but the funny story.");
   const scriptName = design?.fonts?.script ?? brand?.fonts?.script ?? SCRIPT_FONT;
   chosenScriptFont = scriptName;
   // The video's script, for which letters each font loads: --script, else what

@@ -21,7 +21,11 @@ node <skill>/scripts/setup-project.mjs <projects>/<video-name> --format 9:16 --p
 #   --script sorani | arabic               a font with the Arabic-script letters, right-to-left story
 #   --brand <brands>/<brand>/brand.json    the brand's colours, fonts and logo (updates.md)
 #   --no-kokoro                            skip the Kokoro package (an Edge, Sorani or no-voice video)
+#   --template-look                        the template's own look (only for the funny story it was made for)
 ```
+
+Setup stops before it installs anything when neither `design.md` nor the brand kit names
+the fonts: write the "Fonts:" line first (storyboard-and-gates.md, design.md template).
 
 It scaffolds a blank Remotion project around what is already in the folder
 (the plan files `brief.md`, `design.md` and `STORYBOARD.md`, and the person's
@@ -87,8 +91,8 @@ F5 voices (toolbox.md, "Voice" and "Sorani voices").
 
 | File | Role |
 | --- | --- |
-| `src/story/story.json` | the script: scenes (`text`/`say`, `lead`/`hold`, `enter`, `silence`, `board`), voice, speed, `music`, `direction`; for some voices `lang` (Supertonic), `voiceStyle` and `voiceModel` (Gemini) |
-| `scripts/make-voice.mjs` | TTS per scene (Kokoro; `supertonic:F2`, `pocket:alba` or `pocket:me.wav`, `gemini:Charon` through `voice-engines.mjs`; Edge for a voice like `ar-IQ-RanaNeural`; for `f5:studio-male`, the Sorani files from `tts/speak_story.py`; `--draft` for silent estimated timings) → `public/voice/<id>.wav` + `src/story/voice.json` (durations, word timings, each scene's overlap). Re-speaks only the scenes whose words, voice or speed changed; `--fresh` re-speaks all. |
+| `src/story/story.json` | the script: scenes (`text`/`say`, `lead`/`hold`, `enter`, `silence`, `board`), voice, speed, `music`, `direction`; for some voices `lang` (Supertonic; also the language a recording is aligned in), `voiceStyle` and `voiceModel` (Gemini); `align`, `alignModel` (word alignment) |
+| `scripts/make-voice.mjs` | TTS per scene (Kokoro; `supertonic:F2`, `pocket:alba` or `pocket:me.wav`, `gemini:Charon` through `voice-engines.mjs`; Edge for a voice like `ar-IQ-RanaNeural`; for `f5:studio-male`, the Sorani files from `tts/speak_story.py`; `--draft` for silent estimated timings) → `public/voice/<id>.wav` + `src/story/voice.json` (durations, word timings and how each scene was timed, each scene's overlap). Words the voice gives no times for are aligned to it by `align-words.py` when faster-whisper is installed. Re-speaks only the scenes whose words, voice or speed changed; `--fresh` re-speaks all. |
 | `scripts/gemini-take.mjs`, `scripts/split-take.mjs` | the whole script as one take, from a Gemini request (the free tier allows about ten a day) or a voice website's download, kept in `out/voice-takes/`, then cut per scene into `out/voice-raw/<id>.wav` for `"voice": "recorded"` (toolbox.md, "Gemini" and the ElevenLabs row) |
 | `src/story/voice.ts` | `sceneVoice`, `wordAt`, `voiceEnd`, `overlapOf`, `IS_DRAFT_VOICE` |
 | `src/story/scenes.tsx` | **the file you write per video:** one component per scene id. A missing id plays as a placeholder. |
@@ -196,8 +200,13 @@ F5 voices (toolbox.md, "Voice" and "Sorani voices").
   older `fadeUp`, `popIn` (sticker slap with overshoot), `appear`.
 - Layout comes from `useLayout()`. For 1080×1920 on WhatsApp: chapter label at
   y 180, visuals between 300 and 1400, captions from 1470, 100 px side margins;
-  on Reels the captions move up to 1300 and the right margin widens to 160.
+  on Reels the captions start at y 1176 (two lines end above y 1330), the
+  chapter label moves down to y 288, and the right margin widens to 160.
   Headlines are at least 84 px; supporting text at least 44 px.
+- Kurdish and Arabic captions and titles get line height 1.6 (`captionLineHeight` in
+  `layout.ts`): their letters reach further up and down, and at 1.18 two Sorani
+  lines' letters collide. A right-to-left caption moves up by what its taller lines
+  add, so two lines still end above y 1330 on Reels.
 - Caption pages: `Narration` breaks pages at punctuation, splits a phrase
   longer than `maxChars` (26 by default) into pages of even length, and
   doesn't end a page on a word of one or two letters ("of", «لە»). Set
@@ -208,11 +217,13 @@ F5 voices (toolbox.md, "Voice" and "Sorani voices").
   side margins and the visuals between y 160 and 840. `useLayout()` gives
   these numbers by default in landscape (with 120 px margins).
 - **Platform safe zones.** Instagram Reels, TikTok and Shorts lay their own
-  username, caption and buttons over roughly the bottom 400 px and the right
-  140 px. With `platform: "reels"` in `Root.tsx` (`--platform reels`),
+  username, caption and buttons over the bottom and the right edge (each
+  platform's numbers, ads included: styles.md, "Vertical safe zones").
+  With `platform: "reels"` in `Root.tsx` (`--platform reels`),
   `Narration`, `ChapterLabel`, `FreezeScene` and the rest move up and in by
   themselves; keep your own stickers off the right edge and words above y 1330
-  (review-check flags a `top` below that). WhatsApp Status covers far less.
+  (review-check flags a `top` below that, and a `captionTop` whose second
+  line would end below it). WhatsApp publishes no safe zone.
   Tell the person to turn off the app's auto-captions and not to add the app's
   music on top.
 
@@ -304,16 +315,20 @@ You can't hear the video, so measure it and look at frames:
    the next free `out/<name>-vN.mp4`: on Windows, a video open in the player
    locks the file and Remotion's final rename fails with `EPERM`, so a render
    never reuses a name. If it still happens, the finished render is in
-   `*.remotion-in-progress`; rename it. It then runs `review-check.mjs` on the
-   file: the length against `voice.json`, an empty first frame, black and
-   frozen stretches, silence, loudness and true peak, with the script and code
-   checks.
+   `*.remotion-in-progress`; rename it. A final render's sound is then mastered
+   (`master-audio.mjs`: about -14 LUFS, true peak under -1 dBTP) into
+   `out/<name>-vN-master.mp4`, the file to deliver; `--no-master` skips it, and
+   a draft is never mastered. It then runs `review-check.mjs` on that file: the
+   length against `voice.json`, an empty first frame, black and frozen
+   stretches, silence, loudness and true peak, the music under the voice, with
+   the script and code checks.
 3. **Audio.** Run `node scripts/check-audio.mjs out/<file>.mp4 --at 1.25-1.9`.
-   Speech should be around -20 dBFS, with the music bed 8 to 12 dB under it, no
-   clipped samples, and quiet spots where you planned silences. For anything
-   posted, `node scripts/master-audio.mjs out/<file>.mp4` brings the mix to
-   about -14 LUFS, true peak under -1 dBTP, in `<file>-master.mp4` (tested
-   2026-11-18: -18.1 to -13.9 LUFS, the picture copied, not re-encoded).
+   Speech should be around -20 dBFS, the music 12 dB or more under it while the
+   narrator talks (about -24 dBFS between lines), no clipped samples, and quiet
+   spots where you planned silences. A file rendered some other way gets the
+   same mastering from `node scripts/master-audio.mjs out/<file>.mp4`, in
+   `<file>-master.mp4` (tested 2026-11-18: -18.1 to -13.9 LUFS, the picture
+   copied, not re-encoded).
 4. **Frames from the final file** for anything time-sensitive:
    `ffmpeg -ss <sec> -i out/x.mp4 -frames:v 1 -vf scale=540:-1 out/check.png`,
    or the whole video on one contact sheet (toolbox.md, "Verification tools").
@@ -323,9 +338,11 @@ You can't hear the video, so measure it and look at frames:
 
 ## Pitfalls we already hit
 
-- **Captions stretched over a second.** The voice script matches pauses to
-  punctuation with a small alignment. Abbreviations like "Mr." are excluded, and
-  you should write "Mister" in `say` anyway. If a word still takes over a second,
+- **Captions stretched over a second.** Without faster-whisper (toolbox.md,
+  `align-words.py`), the voice script matches pauses to punctuation with a
+  small alignment; with it, the words are aligned to the voice and this
+  mostly goes away. The pause matching skips abbreviations like "Mr.",
+  and you should write "Mister" in `say` anyway. If a word still takes over a second,
   check `make-voice.mjs`'s "x/y breaks" line and rephrase. Long Sorani words
   («وردەکارییەکان», 13 letters) really do take a second or a little more; if
   every break matched, that is fine.
