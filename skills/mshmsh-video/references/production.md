@@ -199,6 +199,10 @@ F5 voices (toolbox.md, "Voice" and "Sorani voices").
   on Reels the captions start at y 1176 (two lines end above y 1330), the
   chapter label moves down to y 288, and the right margin widens to 160.
   Headlines are at least 84 px; supporting text at least 44 px.
+- Kurdish and Arabic captions and titles get line height 1.6 (`captionLineHeight` in
+  `layout.ts`): their letters reach further up and down, and at 1.18 two Sorani
+  lines' letters collide. A right-to-left caption moves up by what its taller lines
+  add, so two lines still end above y 1330 on Reels.
 - Caption pages: `Narration` breaks pages at punctuation, splits a phrase
   longer than `maxChars` (26 by default) into pages of even length, and
   doesn't end a page on a word of one or two letters ("of", «لە»). Set

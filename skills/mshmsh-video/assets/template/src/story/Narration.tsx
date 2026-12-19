@@ -9,7 +9,7 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
-import { useLayout } from "../layout";
+import { captionLineHeight, useLayout } from "../layout";
 import { colors, headingFont } from "../theme";
 import { isRtl } from "./text";
 import story from "./story.json";
@@ -150,7 +150,10 @@ export const Narration: React.FC<NarrationProps> = ({
           premountFor={fps}
         />
       ) : null}
-      {showCaptions && CAPTIONS && page ? (
+      {showCaptions && CAPTIONS && page ? (() => {
+        const rtl = isRtl(page.words.map((w) => w.text).join(""));
+        const size = fontSize ?? layout.captionSize;
+        return (
         <Interactive.Div
           name="Captions"
           key={index}
@@ -158,15 +161,15 @@ export const Narration: React.FC<NarrationProps> = ({
             position: "absolute",
             left: left ?? layout.left,
             right: right ?? layout.right,
-            top: top ?? layout.captionTop,
+            top:
+              (top ?? layout.captionTop) -
+              (rtl ? 2 * size * (captionLineHeight.arabic - captionLineHeight.latin) : 0),
             textAlign: align,
-            direction: isRtl(page.words.map((w) => w.text).join(""))
-              ? "rtl"
-              : "ltr",
+            direction: rtl ? "rtl" : "ltr",
             fontFamily: headingFont,
-            fontSize: fontSize ?? layout.captionSize,
+            fontSize: size,
             fontWeight: 700,
-            lineHeight: 1.18,
+            lineHeight: rtl ? captionLineHeight.arabic : captionLineHeight.latin,
             color: colors.text,
             opacity: interpolate(
               ms,
@@ -223,7 +226,8 @@ export const Narration: React.FC<NarrationProps> = ({
             ))}
           </span>
         </Interactive.Div>
-      ) : null}
+        );
+      })() : null}
     </>
   );
 };

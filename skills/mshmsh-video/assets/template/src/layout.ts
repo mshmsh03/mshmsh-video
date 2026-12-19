@@ -14,6 +14,13 @@ import { useVideoConfig } from "remotion";
 // "landscape" and "feed" need no app margin.
 export type Platform = "reels" | "whatsapp" | "landscape" | "feed";
 
+// Line heights for captions (and titles in Arabic script). Kurdish and Arabic letters
+// reach further up and down: in IBM Plex Sans Arabic 700 at 64 px a Sorani line's ink
+// is 90 px tall (English 59), and two lines' letters overlap by 25 px at 1.18. At 1.6
+// they clear (measured in Chrome, 2026-12-19). A right-to-left caption moves up by
+// what its taller lines add, so two lines end where two Latin lines do.
+export const captionLineHeight = { latin: 1.18, arabic: 1.6 };
+
 export const PlatformContext = createContext<Platform | null>(null);
 
 export type Layout = {

@@ -71,12 +71,29 @@ test("the template keeps two lines of captions and the chapter label inside the 
   const narration = readFileSync(join(template, "story", "Narration.tsx"), "utf8");
   const top = Number(layout.match(/const captionTop = \(reels \? (\d+)/)?.[1]);
   const size = Number(layout.match(/captionSize: (\d+) \* k,/)?.[1]);
-  const lineHeight = Number(narration.match(/lineHeight: ([\d.]+),/)?.[1]);
+  const lineHeight = Number(layout.match(/captionLineHeight = \{ latin: ([\d.]+)/)?.[1]);
   const chapter = Number(layout.match(/chapterTop: \(reels \? (\d+)/)?.[1]);
   assert.ok(top && size && lineHeight && chapter, `read captionTop ${top}, captionSize ${size}, lineHeight ${lineHeight}, chapterTop ${chapter}`);
   const bottom = top + 2 * size * lineHeight;
   assert.ok(bottom <= 1330, `two lines of captions end at y ${bottom.toFixed(0)}; the apps cover everything below about y 1330`);
   assert.ok(chapter >= 288, `the chapter label starts at y ${chapter}; YouTube keeps the top 288 px for its own buttons`);
+});
+
+test("Sorani and Arabic captions and titles get room between their lines, and captions still end above y 1330 on reels", () => {
+  const layout = readFileSync(join(template, "layout.ts"), "utf8");
+  const narration = readFileSync(join(template, "story", "Narration.tsx"), "utf8");
+  const title = readFileSync(join(template, "story", "Title.tsx"), "utf8");
+  const [, latin, arabic] = (layout.match(/captionLineHeight = \{ latin: ([\d.]+), arabic: ([\d.]+) \}/) ?? []).map(Number);
+  assert.ok(latin && arabic, "layout.ts names the line heights for Latin and Arabic-script captions");
+  // Measured in Chrome, IBM Plex Sans Arabic 700 at 64 px (the template's Sorani font): a Sorani
+  // line's ink is 90 px tall (English 59), and two lines' letters overlap by 25 px at 1.18; at 1.6 they clear.
+  assert.ok(arabic >= 1.6, `Arabic-script line height ${arabic}: two Sorani lines' letters collide below 1.6`);
+  assert.match(narration, /lineHeight: rtl \? captionLineHeight\.arabic : captionLineHeight\.latin/, "captions take the Arabic-script line height when they read right to left");
+  assert.match(narration, /2 \* size \* \(captionLineHeight\.arabic - captionLineHeight\.latin\)/, "a right-to-left caption moves up by what its taller lines add");
+  assert.match(title, /lineHeight: isRtl\(text\) \? captionLineHeight\.arabic/, "titles take the Arabic-script line height too");
+  const top = Number(layout.match(/const captionTop = \(reels \? (\d+)/)?.[1]);
+  const bottom = top - 2 * 64 * (arabic - latin) + 2 * 64 * arabic;
+  assert.ok(bottom <= 1330, `two Sorani caption lines end at y ${bottom.toFixed(0)} on reels`);
 });
 
 test("a caption moved low by a scene is measured by its bottom, not its top", (t) => {
