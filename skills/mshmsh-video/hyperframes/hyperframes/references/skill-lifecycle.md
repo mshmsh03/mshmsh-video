@@ -7,7 +7,7 @@ Read this reference when the person asks about installing or updating skills, wh
 In mshmsh-video every guide below is bundled: `<SKILLS>` is mshmsh-video's `hyperframes/` folder ([launcher rules](plugin-installation.md)). The `skills` commands on this page are HeyGen's own install path, not mshmsh-video's: do not run them, and if the CLI reports HyperFrames skills missing or stale, tell the person mshmsh-video already includes them. Always pass `--skip-skills` to `init` (or set `HYPERFRAMES_SKIP_SKILLS=1`).
 
 - **Included in mshmsh-video:** `/hyperframes`, `/hyperframes-cli`, `/hyperframes-registry`, `/media-use`, `/reverse-any-video`, `/style-sampling` and `/remotion-to-hyperframes`, each as `<SKILLS>/<name>/GUIDE.md`.
-- **Not included:** `/figma` and `/slideshow` (HeyGen's on-demand skills).
+- **Not included:** `/figma`, `/slideshow` and HeyGen's community skills such as `/agent-wrapped` (on-demand skills).
 
 ## What `init` does
 
@@ -39,7 +39,7 @@ npx hyperframes skills                  # the person runs this
 - `skills check` exits non-zero when an installed skill is stale or the core set is incomplete. Skills available on demand but not installed are not failures.
 - Bare `skills update` refreshes the core set and the HyperFrames skills already installed. It never removes a skill, and it leaves a skill the install record attributes to another publisher alone, even when the name matches one of ours.
 - Named `skills update <name...>` also installs those named skills.
-- Bare `skills` installs the full published set explicitly.
+- Bare `skills` installs every published skill except community ones, which install only by name.
 
 If the HyperFrames CLI is unavailable, the launcher fetches it through npx; the guides themselves are already included in mshmsh-video (never `npx skills add`).
 

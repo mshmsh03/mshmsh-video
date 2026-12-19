@@ -74,4 +74,4 @@ into a fresh output directory; never merge or reuse a blocked attempt's partial 
 
 ## skills
 
-`npx hyperframes skills` is HeyGen's one-time setup that installs the HyperFrames skill pack as separate skills. mshmsh-video already includes `/hyperframes`, `/hyperframes-cli`, `/hyperframes-registry`, `/media-use`, `/remotion-to-hyperframes`, `/reverse-any-video` and `/style-sampling` as guides under `<SKILLS>` (`/figma` and `/slideshow` are not included), so do not run it or suggest it.
+`npx hyperframes skills` is HeyGen's one-time setup that installs the HyperFrames skill pack as separate skills. mshmsh-video already includes `/hyperframes`, `/hyperframes-cli`, `/hyperframes-registry`, `/media-use`, `/remotion-to-hyperframes`, `/reverse-any-video` and `/style-sampling` as guides under `<SKILLS>` (`/figma`, `/slideshow` and community skills such as `/agent-wrapped` are not included), so do not run it or suggest it.

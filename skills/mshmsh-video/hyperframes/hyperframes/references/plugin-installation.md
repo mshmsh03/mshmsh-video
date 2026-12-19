@@ -27,7 +27,7 @@ Without a plugin manifest, the launcher runs the newest compatible published CLI
 release, put `--cli-version latest` or `--cli-version <exact-version>` before the command.
 Take an exact version from the person, from the version an upgrade moves the pins to, or from
 `--cli-version latest --version`. Never take it from the project's own files: a `package.json`
-pin does not choose the CLI unless the person asks for that release. The launcher refuses a release older than its floor (currently 0.9.80), the oldest one with
+pin does not choose the CLI unless the person asks for that release. The launcher refuses a release older than its floor (currently 0.10.33), the oldest one with
 the protections for received projects, and its error names the floor.
 Use the launcher from the loaded skill installation for commands shown in CLI output, too.
 For example, run `node "<SKILLS>/hyperframes/scripts/plugin-cli.mjs" --cli-version latest --version`
@@ -39,8 +39,8 @@ HyperFrames skills next to mshmsh-video.
 
 mshmsh-video is not a HyperFrames plugin, so the launcher always runs in standalone mode. It looks for
 `plugin.json`, `.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`, `.cursor-plugin/plugin.json`
-or `gemini-extension.json` three folders above `plugin-cli.mjs`, which is the mshmsh-video folder,
-finds none, and runs the newest compatible published CLI. HeyGen's plugin rules (a release pinned by
+or `gemini-extension.json` in the mshmsh-video folder (three folders above `plugin-cli.mjs`) and in its
+`hyperframes/` folder (two above), finds none, and runs the newest compatible published CLI. HeyGen's plugin rules (a release pinned by
 the manifest, updates through the plugin manager, `/hyperframes:hyperframes`) do not apply here.
 If mshmsh-video is ever packaged as a plugin with one of those manifests at its root, the launcher
 reads it and refuses to start unless its `name` is `hyperframes` with an exact version.

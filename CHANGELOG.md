@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-19, the bundled HyperFrames guides brought up to date
+
+The HeyGen guides in `hyperframes/` were a copy from 2026-11-27, while the launcher always runs the newest HyperFrames from npm, so the two drifted: 72 upstream commits had touched them since.
+
+- **Refreshed to upstream `ce49e72`** (2026-12-19): 67 files changed and one added (`media-use/scripts/lib/walk-budget.mjs`), merged three ways so every change listed in `hyperframes/NOTICE.md` stays. Upstream's own changes include security fixes in the scripts that run on the person's PC: the launcher starts no CLI older than 0.10.33 (was 0.9.80), refuses a home or npm folder another account can write, and drops a project's `npm_config_*` settings; a project received from someone else can no longer put its API key ahead of the person's own.
+- **Kept out:** each guide's new "usage note" step (telemetry), the after-render `feedback` report, `skill_completed`, and the new community skills (`agent-wrapped`), which install as separate skills. `media-use`'s `bgm.md` and `tts.md` are upstream's again: they no longer name `SKILL.md`.
+- Checked: the refreshed launcher starts CLI 0.10.49 on Windows; upstream's launcher tests pass here (26, the 27 Unix-only ones skipped).
+- Tests: `.github/tests/hyperframes-bundle.test.mjs`, 3 checks that hold after every refresh: no guide asks to send usage notes, events or feedback; the files `NOTICE.md` lists are exactly the ones marked changed; the launcher's floor is 0.10.33 or newer. The floor check failed on the old copy; the other two failed on upstream's files taken as they are.
+
 ## 2026-12-19, captions that follow the voice word by word, in every language
 
 Kokoro, Pocket, Supertonic, Gemini, the Sorani voices and every recording outside English give no word times, so make-voice spread each line's words over the gaps between pauses. Measured on five narrations with known word starts (Edge's own word boundaries in English, Arabic, Persian and Turkish, and a Sorani voice's letter lengths), that guess, at its very best, put half the words 64 to 160 ms off and the worst 5% 178 to 344 ms off. A caption that lights a word a sixth of a second early or late reads as out of sync.
