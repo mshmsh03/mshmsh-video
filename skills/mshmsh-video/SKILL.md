@@ -118,7 +118,7 @@ Skip this step for a no-narration video: then large titles carry the words and t
 **Speak the script:**
 - Before speaking a Kokoro voice, run `scripts/pronounce.mjs`: every name, brand and odd word is shown as the voice will say it, and a wrong one gets a spelling in `say` that `pronounce.mjs "a" "b"` confirms.
 - Then run `scripts/make-voice.mjs`. It prints each scene's length and a "breaks" alignment line (or "words timed by Edge" for an Edge voice).
-- Install faster-whisper for every narrated video (`python -m pip install faster-whisper`; Whisper small, about 480 MB once). make-voice then aligns the words of every voice that gives no word times to the voice itself ("N words aligned to the voice"), Sorani as Persian: half the words land within 40 ms of when they are said, against 60 to 160 ms when timed from the pauses. Without it, or for a scene over 30 s, the pauses still time the words (toolbox.md, `align-words.py`).
+- Install faster-whisper for every narrated video (`python -m pip install faster-whisper`, or `py -m pip install faster-whisper` on a Windows PC where only `py` runs Python; Whisper small, about 480 MB once). make-voice then aligns the words of every voice that gives no word times to the voice itself ("N words aligned to the voice"), Sorani as Persian: half the words land within 40 ms of when they are said, against 60 to 160 ms when timed from the pauses. Without it, or for a scene over 30 s, the pauses still time the words (toolbox.md, `align-words.py`).
 - Print the word timings and check that no word spans over a second (production.md, "Pitfalls").
 
 **The exceptions:**

@@ -22,6 +22,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { decode, engineOf, kokoroSpeaker, licenceOf, makeSpeaker, normalize, npx, trim, writeWav } from "./voice-engines.mjs";
+import { python } from "./python.mjs";
 
 const GROUPS = {
   kokoro: ["af_heart", "af_bella", "bf_emma", "am_michael", "am_fenrir"],
@@ -47,7 +48,6 @@ const latin = (TEXT.match(/[A-Za-z]/g) ?? []).length > (TEXT.match(/[؀-ۿ]/g) ?
 
 const OUT = "out/voice-samples";
 mkdirSync(OUT, { recursive: true });
-const PYTHON = process.env.PYTHON ?? (process.platform === "win32" ? "python" : "python3");
 const EDGE_SCRIPT = fileURLToPath(new URL("edge-voice.py", import.meta.url));
 
 const kokoro = kokoroSpeaker();
@@ -58,7 +58,7 @@ const speak = async (voice, text) => {
   if (engine === "edge") {
     const mp3 = `${OUT}/edge-${voice}.mp3`;
     const percent = Math.round((SPEED - 1) * 100);
-    execFileSync(PYTHON, [EDGE_SCRIPT], {
+    execFileSync(python().cmd, [...python().args, EDGE_SCRIPT], {
       input: JSON.stringify({ text, voice, rate: `${percent >= 0 ? "+" : ""}${percent}%`, out: mp3 }),
       stdio: ["pipe", "pipe", "inherit"],
     });

@@ -20,6 +20,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { basename, dirname, extname, join } from "node:path";
 import { MODELS } from "./voice-engines.mjs";
+import { python } from "./python.mjs";
 
 // Free for any use: IS-Net and U2-Net Apache-2.0, BiRefNet MIT, the anime
 // model Apache-2.0. Never bria-rmbg (CC BY-NC) or the cloud ones.
@@ -47,11 +48,11 @@ const files = statSync(input).isDirectory()
   : [input];
 if (files.length === 0) throw new Error(`No photos in ${input}`);
 
-const PYTHON = process.env.PYTHON ?? (process.platform === "win32" ? "python" : "python3");
+const py = python();
 try {
-  execFileSync(PYTHON, ["-c", "import rembg"], { stdio: "ignore" });
+  execFileSync(py.cmd, [...py.args, "-c", "import rembg"], { stdio: "ignore" });
 } catch {
-  console.log(`rembg isn't installed for ${PYTHON}. Install it, then run this again:\n  ${PYTHON} -m pip install "rembg[cpu,cli]"`);
+  console.log(`rembg isn't installed for ${py.name}. Install it, then run this again:\n  ${py.name} -m pip install "rembg[cpu,cli]"`);
   process.exit(1);
 }
 
@@ -72,7 +73,7 @@ for job in jobs:
     alpha = out.getchannel("A").histogram()
     print(json.dumps({"out": job["out"], "size": out.size, "clear": round(100 * alpha[0] / sum(alpha))}), flush=True)
 `;
-const result = execFileSync(PYTHON, ["-c", code, JSON.stringify(jobs), model, crop ? "1" : "0"], {
+const result = execFileSync(py.cmd, [...py.args, "-c", code, JSON.stringify(jobs), model, crop ? "1" : "0"], {
   env: { ...process.env, U2NET_HOME: join(MODELS, "rembg") },
   stdio: ["ignore", "pipe", "inherit"],
   maxBuffer: 1 << 24,

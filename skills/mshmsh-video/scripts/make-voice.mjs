@@ -47,6 +47,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { decode, engineOf, kokoroSpeaker, makeSpeaker, normalize, speechRange, trim, voiceLang, writeWav } from "./voice-engines.mjs";
+import { python } from "./python.mjs";
 
 // The cleaner and the transcriber load only for a recorded voice.
 const tools = async () => ({ ...(await import("./clean-voice.mjs")), ...(await import("./transcribe.mjs")) });
@@ -278,7 +279,6 @@ const timeWords = (text, pauses, duration, spoken = text) => {
   return { captions, matched: `${m}/${breaks.length} breaks` };
 };
 
-const PYTHON = process.env.PYTHON ?? (process.platform === "win32" ? "python" : "python3");
 const EDGE_SCRIPT = fileURLToPath(new URL("edge-voice.py", import.meta.url));
 // The tests swap in a stand-in aligner through MSHMSH_VIDEO_ALIGNER.
 const ALIGN_SCRIPT = process.env.MSHMSH_VIDEO_ALIGNER ?? fileURLToPath(new URL("align-words.py", import.meta.url));
@@ -287,7 +287,7 @@ const ALIGN_SCRIPT = process.env.MSHMSH_VIDEO_ALIGNER ?? fileURLToPath(new URL("
 // said, in seconds. A speed of 1.1 becomes Edge's rate "+10%".
 const edgeSpeak = (text, voice, speed, out) => {
   const percent = Math.round((speed - 1) * 100);
-  const words = execFileSync(PYTHON, [EDGE_SCRIPT], {
+  const words = execFileSync(python().cmd, [...python().args, EDGE_SCRIPT], {
     input: JSON.stringify({ text, voice, rate: `${percent >= 0 ? "+" : ""}${percent}%`, out }),
     stdio: ["pipe", "pipe", "inherit"],
   });
@@ -525,7 +525,7 @@ if (toAlign.length) {
       };
     });
     aligned = JSON.parse(
-      execFileSync(PYTHON, [ALIGN_SCRIPT], {
+      execFileSync(python().cmd, [...python().args, ALIGN_SCRIPT], {
         input: JSON.stringify({ model, jobs }),
         stdio: ["pipe", "pipe", "inherit"],
         env: { ...process.env, HF_HUB_DISABLE_TELEMETRY: "1" },
@@ -535,7 +535,7 @@ if (toAlign.length) {
   } catch (error) {
     console.log(
       error.status === 3
-        ? "Words timed from the pauses. To align them to the voice instead: python -m pip install faster-whisper (once; Whisper small downloads about 480 MB the first time)."
+        ? `Words timed from the pauses. To align them to the voice instead: ${python().name} -m pip install faster-whisper (once; Whisper small downloads about 480 MB the first time).`
         : `Words timed from the pauses (aligning them failed: ${String(error.message).split("\n")[0]})`,
     );
   }

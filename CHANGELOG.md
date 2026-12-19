@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-19, Python found on a Windows PC that has only `py`
+
+On Windows the scripts ran `python`. Python from python.org or winget often answers only to the `py` launcher, and `python` is then the Microsoft Store's stand-in, which only opens the Store. So on such a PC, with faster-whisper installed, the doctor said it was missing and captions stayed timed from the pauses; Edge voices, Kokoro through Python and cut-outs failed the same way, until `PYTHON` was set by hand.
+
+- **`scripts/python.mjs`** picks the Python every script runs: `PYTHON` when set, else on Windows `python` and then `py -3`, elsewhere `python3` and then `python`. `cutout.mjs`, `doctor.mjs`, `make-voice.mjs`, `voice-engines.mjs` and `voice-samples.mjs` use it, and their install hints name the command that works (`py -3 -m pip install …`).
+- **Fixed on the way:** Kokoro through Python kept a flag named `python`, which would have hidden the new helper and crashed that route with "python is not a function".
+- Checked on a Windows laptop with only `py` and `PYTHON` unset: the doctor said "⚠ Word alignment … python -m pip install faster-whisper" before, and "✔ Word alignment" after.
+- Tests: `.github/tests/python.test.mjs`, 9 tests; all failed before the change. 9 wrong versions planted on purpose were each caught.
+
 ## 2026-12-19, every final render mastered, and music that crowds the voice caught
 
 Mastering was a step to remember, so finished renders often went out near -18 LUFS, quiet next to everything else in a feed. And the check for a narrator nobody hears mistook loud music for a missing narrator.
