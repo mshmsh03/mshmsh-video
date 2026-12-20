@@ -100,7 +100,7 @@ F5 voices (toolbox.md, "Voice" and "Sorani voices").
 | `scripts/pronounce.mjs` | each scene's names and odd words as the Kokoro voice will pronounce them (phonemes); compare spellings for `say` |
 | `src/story/StoryVideo.tsx` | the timeline, built from `story.json` and `voice.json`: scenes in a `TransitionSeries` with each scene's `enter`, the music bed with ducking, silences and the fade-out, whooshes on slides and wipes, a "draft timing" label while the voice is a draft. Not edited per video. |
 | `src/layout.ts` | `useLayout()`: margins, chapter, visual band, caption position and size, title size and the smallest readable text for the composition's size and platform |
-| `src/story/Narration.tsx` | plays a scene's voice and shows the captions (phrase pages, current word in accent, right to left for Arabic script, optional scrim) |
+| `src/story/Narration.tsx` | plays a scene's voice and shows the captions (phrase pages, current word in accent, right to left for Arabic script, an opaque backing by default) |
 | `src/story/Placeholder.tsx` | a scene not built yet: its number, id and `board` line, with the narration |
 | `src/story/scenes/*` | `FreezeScene` (cold open), `BeatScene` (chapter + visuals + narration) |
 
@@ -140,11 +140,19 @@ F5 voices (toolbox.md, "Voice" and "Sorani voices").
   after `at`. Use it instead of `staticFile` for every sound.
 - `<Narration id hideWords={[[5, 8]]} showCaptions scrim />`: hide the words the scene
   shows itself (a quote); turn captions off where on-screen text says the same;
-  `scrim` backs the words over a bright picture.
+  `scrim` is on by default: an opaque box behind the words, in a colour worked out from
+  the theme (`captionBacking` in `story/captionLook.ts`) so the caption keeps 4.5:1 over a
+  white, a black and a grey (#9a9a9a) frame; on the template's near-black it can't be
+  seen. `scrim={false}` turns it off where the background is known to be plain and dark.
 - **Arabic and Kurdish captions.** `Narration` reads each caption page right to
   left when most of its words are Arabic script, and also breaks pages at `،` `؛`
-  `؟`; `ChapterLabel`, `Title` and `Stamp` drop letter-spacing and uppercase on
-  right-to-left text. The template's fonts have no Arabic letters:
+  `؟`. A Sorani or Arabic scene is right to left on every page, also a page that
+  names a tool in Latin letters more often than it uses Arabic ones (`sceneRtl`),
+  the container has `dir="rtl"`, and Latin words and digits sit in `<bdi dir="ltr">`
+  isolates (`bidiRuns`; Latin words that follow each other share one, `bidiGroups`, so
+  "Visual Studio Code" doesn't read backwards), so a closing `؟` or `!` stays at the line's left end. Arabic-script
+  pages are set 12% larger (`arabicScale`). `ChapterLabel`, `Title` and `Stamp` drop
+  letter-spacing and uppercase on right-to-left text. The template's fonts have no Arabic letters:
   `setup-project.mjs --script sorani` (IBM Plex Sans Arabic) or `--script arabic`
   (Noto Kufi Arabic) writes this into `theme.ts`; by hand, load one and put it
   after the heading font:
@@ -208,8 +216,9 @@ F5 voices (toolbox.md, "Voice" and "Sorani voices").
   Headlines are at least 84 px; supporting text at least 44 px.
 - Kurdish and Arabic captions and titles get line height 1.6 (`captionLineHeight` in
   `layout.ts`): their letters reach further up and down, and at 1.18 two Sorani
-  lines' letters collide. A right-to-left caption moves up by what its taller lines
-  add, so two lines still end above y 1330 on Reels.
+  lines' letters collide. A caption is also 12% larger in Arabic script. A right-to-left
+  caption moves up by what its taller lines and larger size add, so two lines still end
+  where two English lines do (above y 1330 on Reels).
 - Caption pages: `Narration` breaks pages at punctuation, splits a phrase
   longer than `maxChars` (26 by default) into pages of even length, and
   doesn't end a page on a word of one or two letters ("of", «لە»). Set
@@ -345,7 +354,8 @@ You can't hear the video, so measure it and look at frames:
   `align-words.py`), the voice script matches pauses to punctuation with a
   small alignment; with it, the words are aligned to the voice and this
   mostly goes away. The pause matching skips abbreviations like "Mr.",
-  and you should write "Mister" in `say` anyway. If a word still takes over a second,
+  and you should write "Mister" in `say` anyway. If a word still takes over a second
+  (a number may take as long as it is spoken: "310" is "three hundred and ten", a year is read in pairs),
   check `make-voice.mjs`'s "x/y breaks" line and rephrase. Long Sorani words
   («وردەکارییەکان», 13 letters) really do take a second or a little more; if
   every break matched, that is fine.
