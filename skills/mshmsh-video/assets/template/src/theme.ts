@@ -11,6 +11,13 @@ export const { fontFamily: monoFont } = loadMono("normal", {
   subsets: ["latin"],
 });
 
+// The template's own captions and music, for the "life with Claude" story. setup-project.mjs
+// writes the ones design.md chose ("Captions:" and "Music:" lines). karaoke: the spoken word
+// lights up in the accent; phrase: a phrase at a time in the text colour; none: no captions.
+export const captionStyle: "karaoke" | "phrase" | "none" = "karaoke";
+// bed: under the whole video, dipping under the voice; none: no music.
+export const musicRole: "bed" | "none" = "bed";
+
 export const colors = {
   background: "#141413",
   panel: "#1F1E1C",

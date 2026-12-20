@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-20, captions, music and fonts chosen per brief
+
+Every video got the same three things when nobody chose: captions word by word in the accent, a music bed under everything, and JetBrains Mono (on the skill's own list of where generated design lands) as soon as design.md named no mono font. Item 10 of the 2026 video research; the stop for missing fonts was already there.
+
+- **design.md chooses the captions and the music, with a reason:** `- Captions: word-by-word | phrase | none, because ...` and `- Music: bed | none, because ...`. storyboard-and-gates.md has a table of which suits which brief.
+- **setup-project.mjs stops** when design.md doesn't choose them (as it does for fonts; `--template-look` keeps the template's own), and writes the choices, with their reasons, into `theme.ts` as `captionStyle` and `musicRole`. The template follows them: `phrase` shows a phrase at a time in the text colour, `none` turns captions off; `musicRole` `none` plays no music even with a file in public/music.
+- **The mono font** is the one design.md or the brand kit names, else the body or headline font; only the template's own look keeps JetBrains Mono.
+- **review-check names the template defaults still in use** (P2): Space Grotesk or JetBrains Mono in theme.ts that design.md doesn't name, word-by-word captions or a music bed design.md didn't choose, or no design.md at all.
+- **Fixed on the way:** setup didn't copy `setup-lib.mjs` into projects; review-check now reads design.md with it, so it is copied.
+- Tests: `.github/tests/brief-defaults.test.mjs`, 6 tests; all failed before the change. 14 wrong versions planted on purpose were each caught. Two older tests changed with the behaviour: a design.md with fonts alone now stops for captions and music, and the caption-dimming line reads differently. The research's own test (two briefs, compared by people) was not run: the template's theme for a tribute and a data story now differs in two of the three choices, each with its reason.
+
 ## 2026-12-20, gradients that turn into stripes on the apps, and a grain that stops it
 
 A dark gradient looks smooth in the render, because Chrome dithers it, and turns into stripes about 100 px wide once TikTok, Instagram or YouTube compress the upload again. The skill advised a radial gradient, which bands the same way. Item 9 of the 2026 video research.

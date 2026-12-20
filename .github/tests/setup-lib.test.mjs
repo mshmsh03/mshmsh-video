@@ -171,7 +171,7 @@ test("fonts in design.md or the brand kit, or --template-look, get past the stop
     assert.doesNotMatch(out, /names no fonts/, `${label}: stopped for fonts`);
     assert.match(out, /already has tsconfig\.json but no package\.json/, `${label}: ${out.slice(0, 300)}`);
   };
-  past({ "video/design.md": "# Design\n- Fonts: headline Bricolage Grotesque 800; body Instrument Sans 400\n" }, (p) => [p], "design.md fonts");
+  past({ "video/design.md": "# Design\n- Fonts: headline Bricolage Grotesque 800; body Instrument Sans 400\n- Captions: phrase, because calm\n- Music: bed, because it carries the cuts\n" }, (p) => [p], "design.md fonts");
   past({ "brand.json": JSON.stringify({ fonts: { heading: "Rubik" } }) }, (p, root) => [p, "--brand", join(root, "brand.json")], "brand kit fonts");
   past({}, (p) => ["--template-look", p], "--template-look");
 });

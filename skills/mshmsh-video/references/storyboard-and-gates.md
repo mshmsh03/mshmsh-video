@@ -36,7 +36,9 @@ Write it from the brief's look-and-feel answers, the picked storyline and the pe
 - Goal: what the viewer feels or does at the end, one sentence
 - Output: <W x H>, 30 fps, <seconds> s = <frames> frames; music <BPM> = <frames per beat> frames a beat
 - Palette: background #..., text #..., accent #... (where it may appear: one word, the payoff, the end card), plus one alert/pop colour
-- Fonts: headline <font> <weight> <px> <tracking>, body <font> <weight> <px>; script support: <Latin | Arabic | Kurdish Sorani>
+- Fonts: headline <font> <weight> <px> <tracking>, body <font> <weight> <px>, mono <font> only if a scene shows code; script support: <Latin | Arabic | Kurdish Sorani>
+- Captions: <word-by-word | phrase | none>, because <why, for this brief>
+- Music: <bed | none>, because <why, for this brief>
 - Medium: what the look is made of (photos on paper, the product's real UI, risograph print, clay...) and its numbers: grain %, shadow offset/blur/opacity, vignette %
 - Objects: everything the viewer must recognise, drawn with what makes it read without a label (a mirror is silvered glass with a bright edge and a mount, not a bar)
 - Logo: <file>, safe area <px>, where it lands (once, with weight, usually the end card)
@@ -49,7 +51,19 @@ Write it from the brief's look-and-feel answers, the picked storyline and the pe
 
 Use `@remotion/google-fonts` for fonts, and check by eye that Arabic or Kurdish text renders joined and in the right direction. If the project already has a design spec (`design.md`, `DESIGN.md` or `frame.md` with colours and fonts in its frontmatter), its hex values, fonts and weights are exact; its sizes and spacing are yours to scale for video, since a 1 px border from a web page vanishes on screen.
 
-**The template's look** (`theme.ts`: near-black background, Space Grotesk and JetBrains Mono, a terracotta accent) was made for the "My life with Claude" story. Keep it for that kind of video (`setup-project.mjs --template-look`); for anything else, take the look from the brief, the brand or the subject: setup stops when `design.md` names no fonts. `theme.ts` is where `design.md`'s palette and fonts become code (`setup-project.mjs --brand` writes it from a brand kit); keep the two in step.
+**The template's look** (`theme.ts`: near-black background, Space Grotesk and JetBrains Mono, a terracotta accent, captions word by word, a music bed under everything) was made for the "My life with Claude" story. Keep it for that kind of video (`setup-project.mjs --template-look`); for anything else, take the look from the brief, the brand or the subject: setup stops when `design.md` names no fonts, or doesn't choose the captions and the music. With no mono font named, the mono font is the body or headline font (the chapter labels use it too).
+
+**Captions and music are choices, with a reason** (the `Captions:` and `Music:` lines; setup writes them into `theme.ts` as `captionStyle` and `musicRole`, and review-check names any template default still in use):
+
+| Choice | Suits | Not for |
+| --- | --- | --- |
+| Captions word-by-word (the spoken word lights up in the accent) | promos, funny stories, fast explainers, anything watched muted in a feed | a tribute or anything slow: the moving highlight hurries the viewer |
+| Captions a phrase at a time, in the text colour | tributes, sincere stories, data stories where the number on screen is the accent | punchlines that land on one word |
+| No captions | music videos, a video whose screen already says every word | anything narrated and posted to a feed (most watch muted) |
+| Music bed under the whole video | edits cut to a beat, promos, recaps | a voice that carries the video alone, a tribute where the room's sound or silence matters |
+| No music | a sincere voice, a talking head, a tutorial where the clicks are the sound | anything over 15 s with no voice (it would be silent) |
+
+Two briefs should rarely land on the same three choices; when they do, say why. `theme.ts` is where `design.md`'s palette and fonts become code (`setup-project.mjs --brand` writes it from a brand kit); keep the two in step.
 
 **Ready-made looks.** This skill's `hyperframes/hyperframes/assets/frame-presets/` has 13 slide-deck looks, each a `FRAME.md` spec (palette, fonts, rules) with a contact sheet: `biennale-yellow` (museum catalogue), `blockframe` and `creative-mode` (neobrutalist), `blue-professional` (consulting), `bold-poster` (vintage poster), `broadside` (protest poster), `capsule` (friendly pills), `cartesian` (quiet catalogue), `cobalt-grid` (two-colour risograph), `code-editorial` (developer brand book), `coral` (bold magazine), `daisy-days` (picture book), `editorial-forest` (literary). Use one when the person names it or wants that feel, never as the fallback for a video without a brand. Read its `FRAME.md` into `design.md`; fonts it names that aren't on Google Fonts need their files.
 
@@ -129,7 +143,7 @@ Up to about six short scenes, build them yourself in one context: HyperFrames me
 
 ## Captions that earn their place
 
-The standard is clear word-by-word or phrase captions in the safe zone (`Narration`, production.md). What makes them read well, from HyperFrames' caption rules:
+The standard is clear word-by-word or phrase captions in the safe zone (`Narration`, production.md); `design.md` chooses which (`Captions:`, the table under "design.md template"). What makes them read well, from HyperFrames' caption rules:
 
 - **Group size by energy:** 2 to 3 words for high energy, 3 to 5 conversational, 4 to 6 calm. Break at a sentence end, at a pause of 150 ms or more, or at the word limit. One group on screen at a time.
 - **Not at 0 s.** A caption that is there on the very first frame looks pre-existing; start it 0.1 to 0.3 s in.

@@ -11,7 +11,7 @@ import {
   useVideoConfig,
 } from "remotion";
 import { type Platform, PlatformContext, useLayout } from "../layout";
-import { colors, monoFont } from "../theme";
+import { colors, monoFont, musicRole } from "../theme";
 import { findMusic } from "./media";
 import { Placeholder } from "./Placeholder";
 import { SCENES } from "./scenes";
@@ -88,8 +88,9 @@ export const StoryVideo: React.FC<{ readonly platform?: Platform }> = ({
   };
 
   // Music: one bed under the whole video from music.start, dipping under every
-  // line, cutting out on the silences, fading over the last seconds.
-  const music = findMusic();
+  // line, cutting out on the silences, fading over the last seconds. theme.ts's musicRole
+  // "none" (design.md's choice) plays none, even with a file in public/music.
+  const music = musicRole === "none" ? null : findMusic();
   const cfg = STORY.music ?? {};
   const gain = cfg.gain ?? 0.5;
   const duck = cfg.duck ?? 0.6;

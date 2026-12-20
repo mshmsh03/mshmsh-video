@@ -19,6 +19,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
+import { parseDesignText } from "./setup-lib.mjs";
 
 const argv = process.argv.slice(2);
 const flag = (name, fallback) => {
@@ -156,6 +157,27 @@ if (story && voice) {
   }
   const firstVoice = voice.scenes[0];
   if (firstVoice && firstVoice.voiceFrom / fps > 3) note("P2", `scene ${firstVoice.id}`, `the voice starts at ${(firstVoice.voiceFrom / fps).toFixed(1)} s`, "make sure the picture hooks before it");
+}
+
+// --- The template's defaults ---------------------------------------------------
+// Fonts, captions and music are chosen per video in design.md, with a reason. The template's
+// own (Space Grotesk and JetBrains Mono, captions word by word in the accent, a music bed
+// under everything) is the look of every generated video when nobody chose.
+{
+  const theme = existsSync("src/theme.ts") ? readFileSync("src/theme.ts", "utf8") : "";
+  if (!existsSync("design.md")) {
+    note("P2", "design.md", "no design.md, so nobody chose the fonts, captions and music for this brief", "write it (storyboard-and-gates.md, \"design.md template\")");
+  } else {
+    const design = parseDesignText(readFileSync("design.md", "utf8"));
+    const named = Object.values(design.fonts ?? {}).join(" ");
+    const fonts = [["Space Grotesk", /SpaceGrotesk|Space Grotesk/], ["JetBrains Mono", /JetBrainsMono|JetBrains Mono/]].filter(([name, re]) => re.test(theme) && !named.includes(name)).map(([name]) => name);
+    const style = theme.match(/captionStyle[^=]*=\s*"(\w+)"/)?.[1] ?? "karaoke";
+    const role = theme.match(/musicRole[^=]*=\s*"(\w+)"/)?.[1] ?? "bed";
+    const why = "choose it for this brief, with a reason (storyboard-and-gates.md, \"design.md template\"), then set it in theme.ts (headingFont, captionStyle, musicRole)";
+    if (fonts.length) note("P2", "design.md", `doesn't choose the fonts: the template's default (${fonts.join(" and ")}) is in theme.ts`, why);
+    if (!design.captions && style === "karaoke") note("P2", "design.md", "doesn't choose the captions: the template's default (word by word, the spoken word in the accent) is in use", why);
+    if (!design.music && role === "bed") note("P2", "design.md", "doesn't choose the music: the template's default (a bed under the whole video) is in use", why);
+  }
 }
 
 // --- Code -------------------------------------------------------------------

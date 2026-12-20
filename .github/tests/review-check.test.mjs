@@ -147,7 +147,7 @@ test("a caption's words not yet spoken can still be read ahead: at least 4.5:1 o
   const theme = readFileSync(join(template, "theme.ts"), "utf8");
   const dim = Number(narration.match(/export const upcomingOpacity = ([\d.]+);/)?.[1]);
   assert.ok(dim > 0 && dim < 1, "Narration.tsx has no upcomingOpacity constant");
-  assert.match(narration, /opacity: ms >= word\.startMs \? 1 : upcomingOpacity/);
+  assert.match(narration, /opacity: captionStyle === "karaoke" && ms < word\.startMs \? upcomingOpacity : 1/);
   const hex = (name) => theme.match(new RegExp(`${name}: "(#[0-9A-Fa-f]{6})"`))?.[1];
   const [bg, fg] = [hex("background"), hex("text")];
   assert.ok(bg && fg, "theme.ts has no background or text colour");

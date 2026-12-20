@@ -15,7 +15,8 @@
 // lines), else from the brand kit. With neither naming a font, setup stops
 // before it installs anything: the template's own look (Space Grotesk on
 // near-black) is where generated videos land, so it is used only when asked
-// for with --template-look. --local-fonts downloads the font files into public/fonts, so a
+// for with --template-look. A design.md must also choose the captions and the
+// music ("Captions:" and "Music:" lines, with a reason); they go into theme.ts. --local-fonts downloads the font files into public/fonts, so a
 // render never needs the internet; it is turned on by itself when Google Fonts
 // can't be reached from this machine (--google-fonts keeps Google Fonts anyway).
 //
@@ -30,7 +31,7 @@ import { createRequire } from "node:module";
 import { basename, dirname, extname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { writeSfx } from "./make-sfx.mjs";
-import { lacksSorani, moveScaffoldIn, parseDesignText, scaffoldClash, subsetsFor } from "./setup-lib.mjs";
+import { lacksSorani, missingChoices, monoFor, moveScaffoldIn, parseDesignText, scaffoldClash, subsetsFor, themeChoices } from "./setup-lib.mjs";
 
 const SKILL = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const TEMPLATE = join(SKILL, "assets", "template", "src");
@@ -81,6 +82,16 @@ if (!existsSync(join(DIR, "src", "theme.ts")) && !has("template-look")) {
       `design.md names no fonts, so setup stopped before installing anything. Add a "Fonts:" line to ${join(DIR, "design.md")} ` +
         `(for example "- Fonts: headline Bricolage Grotesque 800; body Instrument Sans 400"; storyboard-and-gates.md, design.md template), ` +
         `or pass --brand with a brand kit that has fonts, or --template-look to use the template's own look on purpose.`,
+    );
+    process.exit(2);
+  }
+  const design = parseDesign(join(DIR, "design.md"));
+  const open = design ? missingChoices(design).filter((c) => c !== "fonts") : [];
+  if (open.length) {
+    console.error(
+      `design.md doesn't choose the ${open.join(" and the ")}, so setup stopped before installing anything. Each video picks them for its brief, with a reason; add ` +
+        `${open.map((c) => (c === "captions" ? '"- Captions: word-by-word | phrase | none, because ..."' : '"- Music: bed | none, because ..."')).join(" and ")} ` +
+        `to ${join(DIR, "design.md")} (storyboard-and-gates.md, design.md template), or pass --template-look to use the template's own on purpose.`,
     );
     process.exit(2);
   }
@@ -256,6 +267,9 @@ const themePath = join(DIR, "src", "theme.ts");
 if (!existsSync(themePath)) {
   const design = parseDesign(join(DIR, "design.md"));
   const fonts = { heading: "Space Grotesk", mono: "JetBrains Mono", ...(brand?.fonts ?? {}), ...(design?.fonts ?? {}) };
+  // Only the template's own look gets JetBrains Mono: a chosen look's mono is the one it names,
+  // else its body or headline font (setup-lib.mjs, monoFor).
+  if (design?.fonts?.heading || brand?.fonts?.heading) fonts.mono = monoFor(design?.fonts, brand?.fonts);
   if (!design?.fonts?.heading && !brand?.fonts?.heading) notes.push("theme.ts has the template's own look (--template-look: Space Grotesk on near-black), which is on the banned list for anything but the funny story.");
   const scriptName = design?.fonts?.script ?? brand?.fonts?.script ?? SCRIPT_FONT;
   chosenScriptFont = scriptName;
@@ -337,6 +351,8 @@ if (!existsSync(themePath)) {
     family.body ? `export const bodyFont = ${stack("body", "sans-serif")};` : null,
     "",
     `export const colors = ${JSON.stringify(colors, null, 2).replace(/"(\w+)":/g, "$1:")};`,
+    "",
+    themeChoices(design),
     Object.keys(extra).length ? `\n// The palette's other colours from design.md.\nexport const palette = ${JSON.stringify(extra, null, 2).replace(/"(\w+)":/g, "$1:")};` : null,
     "",
   ];
@@ -349,8 +365,9 @@ mkdirSync(join(DIR, "scripts"), { recursive: true });
 for (const name of readdirSync(join(SKILL, "scripts"))) {
   // Scripts, and free-assets.json: the voice and music scripts read it.
   if (!/\.(mjs|py)$/.test(name) && name !== "free-assets.json") continue;
-  // The two that only run from the skill's own copy.
-  if (name === "setup-project.mjs" || name === "setup-lib.mjs") continue;
+  // The one that only runs from the skill's own copy. (setup-lib.mjs comes along:
+  // review-check reads design.md with it.)
+  if (name === "setup-project.mjs") continue;
   const to = join(DIR, "scripts", name);
   if (existsSync(to)) {
     if (!UPDATE || readFileSync(to, "utf8") === readFileSync(join(SKILL, "scripts", name), "utf8")) continue;
