@@ -499,6 +499,64 @@ if (video) {
         }
       }
 
+      // Caption contrast: at the middle word of each narrated scene (that word lit, the ones before it
+      // in the text colour, the ones after it dimmed), the band the caption sits in, at half size. When
+      // one flat colour fills half of it, the colours of the ink (those that make up 8% of the ink or
+      // more) are measured against it; under 4.5:1 is a note. A band over footage isn't flat: no note.
+      if (voice) {
+        const size = (vertical ? 64 : 56) * k;
+        const capTop = (vertical ? (platform === "reels" ? 1176 : 1470) : height / width < 0.75 ? 892 : height - 290) * k;
+        const y0 = Math.max(0, Math.round(capTop - 0.6 * size));
+        const bandH = Math.min(height - y0, Math.round(3.2 * size)) & ~1;
+        const W = Math.min(540, width);
+        const H = Math.round((W * bandH) / width / 2) * 2;
+        const lin = (v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+        const lumOf = (c) => 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]);
+        const ratioOf = (a, b) => (Math.max(lumOf(a), lumOf(b)) + 0.05) / (Math.min(lumOf(a), lumOf(b)) + 0.05);
+        const mean = (bin) => [bin.r / bin.n, bin.g / bin.n, bin.b / bin.n];
+        const tally = (bins, key, r, g, b) => {
+          const bin = bins.get(key) ?? { n: 0, r: 0, g: 0, b: 0 };
+          bin.n++; bin.r += r; bin.g += g; bin.b += b;
+          bins.set(key, bin);
+        };
+        for (const s of voice.scenes) {
+          const words = s.captions ?? [];
+          if (unbuilt.has(s.id) || words.length < 3) continue;
+          const t = s.startSeconds + s.voiceFrom / voice.fps + words[Math.floor(words.length / 2)].startMs / 1000 + 0.1;
+          if (t >= duration) continue;
+          const r = spawnSync("ffmpeg", ["-v", "error", "-ss", t.toFixed(3), "-i", video, "-frames:v", "1", "-vf", `crop=iw:${bandH}:0:${y0},scale=${W}:${H}`, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], { maxBuffer: 16 * 1024 * 1024 });
+          const px = r.stdout;
+          if (!px || px.length < W * H * 3) continue;
+          const back = new Map();
+          for (let i = 0; i < W * H * 3; i += 3) tally(back, ((px[i] >> 3) << 10) | ((px[i + 1] >> 3) << 5) | (px[i + 2] >> 3), px[i], px[i + 1], px[i + 2]);
+          const top = [...back.values()].sort((a, b) => b.n - a.n)[0];
+          if (top.n < 0.5 * W * H) continue;
+          // The ink is what isn't that colour. A box of its own colour among it (a backing behind the
+          // words) is the background the words are read against instead, and is left out of the ink.
+          const farFrom = (i, c) => Math.abs(px[i] - c[0]) + Math.abs(px[i + 1] - c[1]) + Math.abs(px[i + 2] - c[2]) > 30;
+          const inkBins = (backs) => {
+            const bins = new Map();
+            let n = 0;
+            for (let i = 0; i < W * H * 3; i += 3) {
+              if (!backs.every((c) => farFrom(i, c))) continue;
+              n++;
+              tally(bins, ((px[i] >> 4) << 8) | ((px[i + 1] >> 4) << 4) | (px[i + 2] >> 4), px[i], px[i + 1], px[i + 2]);
+            }
+            return { bins, n };
+          };
+          let against = mean(top);
+          let ink = inkBins([against]);
+          const box = [...ink.bins.values()].sort((a, b) => b.n - a.n)[0];
+          if (box && box.n >= 0.2 * W * H) {
+            against = mean(box);
+            ink = inkBins([mean(top), against]);
+          }
+          if (ink.n < 150) continue;
+          const worst = Math.min(...[...ink.bins.values()].filter((b) => b.n >= 0.08 * ink.n).map((b) => ratioOf(mean(b), against)));
+          if (worst < 4.5) note("P1", `scene ${s.id}, caption`, `the caption reads at ${worst.toFixed(1)}:1 against what is behind it (4.5:1 is the least)`, "keep Narration's backing on (scrim), or darken or lighten what is behind the words", t);
+        }
+      }
+
       if (!hasAudio) {
         if (duration > 15) note("P0", "sound", "the video has no audio track", "add the music bed and the voice, unless silence was asked for");
       } else {
