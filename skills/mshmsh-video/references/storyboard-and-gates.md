@@ -41,7 +41,7 @@ Write it from the brief's look-and-feel answers, the picked storyline and the pe
 - Objects: everything the viewer must recognise, drawn with what makes it read without a label (a mirror is silvered glass with a bright edge and a mount, not a bar)
 - Logo: <file>, safe area <px>, where it lands (once, with weight, usually the end card)
 - Motion: eases by job (arrival, camera, exit; motion.md), springs as a bounce ratio, durations and staggers in frames
-- Text: headline >= <px>, supporting >= <px> (28 px minimum at 1080 wide), caption position y=<px>, safe zones <platform>
+- Text: headline >= <px>, supporting >= <px> (28 px minimum at 1080 wide; 50 px on a 1920 x 1080 landscape video), caption position y=<px>, safe zones <platform>
 - References: <what they showed>, and the grammar taken from it (shot lengths, how titles enter and leave, transitions), marked measured or guessed
 - Never: the banned defaults below that apply, plus <things this video must not become, e.g. letter-by-letter reveals for Arabic/Kurdish, text over busy areas without a backing>
 - QA: the frames to check, and what each must show
@@ -73,7 +73,7 @@ Adjectives are where the default look lives. Given "premium, modern, clean", eve
 - In a story, every shot moves the story: something happens that causes the next shot. Lines read as cause and effect ("so...", "which means..."), not slogans.
 - An information card (a data beat, a card over a talking head, a vertical explainer card) is different: its information is on screen within about 2.5 s, then it holds, so any paused frame reads as a finished poster.
 - Something new every 2 to 4 s.
-- Text meant to be read: at least 28 px at 1080 wide, held 0.5 s + 0.3 s a word. Too many words: cut words, never shrink the type.
+- Text meant to be read: at least 28 px at 1080 wide (50 px at 1920 on a landscape video), held 0.5 s + 0.3 s a word. Too many words: cut words, never shrink the type.
 
 **A look built from a medium** holds together when it is the rules of one medium, not a palette. A risograph look is five parts and nothing else: paper (one flat colour with a fibre noise, no gradients); ink A (every word that must be read); ink B (one fluorescent accent, one focus per frame); overprint (where inks overlap, a third colour, the B plate 3 px off register); halftone (every gradient is dots). Motion comes from the same medium: paper is cut and lifted, ink is printed plate by plate, glass refracts, clay is pressed.
 

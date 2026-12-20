@@ -1,5 +1,6 @@
 import type React from "react";
 import { Easing, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
+import { useLayout } from "../layout";
 import { colors, headingFont, monoFont } from "../theme";
 
 type CounterProps = {
@@ -23,6 +24,8 @@ export const Counter: React.FC<CounterProps> = ({
 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
+  // Never under the smallest text to read (layout.ts: 50 px on a 1920 x 1080 video).
+  const { minText } = useLayout();
   const start = at * fps;
   const progress = interpolate(frame, [start, start + 0.9 * fps], [0, 1], {
     extrapolateLeft: "clamp",
@@ -73,7 +76,7 @@ export const Counter: React.FC<CounterProps> = ({
         style={{
           marginTop: 14,
           fontFamily: headingFont,
-          fontSize: 44,
+          fontSize: Math.max(44, minText),
           fontWeight: 500,
           lineHeight: 1.2,
           color: colors.text,

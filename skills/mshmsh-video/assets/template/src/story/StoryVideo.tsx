@@ -10,7 +10,7 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
-import { type Platform, PlatformContext } from "../layout";
+import { type Platform, PlatformContext, useLayout } from "../layout";
 import { colors, monoFont } from "../theme";
 import { findMusic } from "./media";
 import { Placeholder } from "./Placeholder";
@@ -79,6 +79,7 @@ export const StoryVideo: React.FC<{ readonly platform?: Platform }> = ({
 }) => {
   const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();
+  const { minText } = useLayout();
   const T = STORY_VOICE.transitionFrames;
   const forward = STORY.direction === "rtl" ? "from-left" : "from-right";
   const startFrame = (id: string) => {
@@ -223,7 +224,7 @@ export const StoryVideo: React.FC<{ readonly platform?: Platform }> = ({
               backgroundColor: "rgba(0,0,0,0.6)",
               color: "#fff",
               fontFamily: monoFont,
-              fontSize: 30,
+              fontSize: Math.max(30, minText),
             }}
           >
             draft timing · silent voice
