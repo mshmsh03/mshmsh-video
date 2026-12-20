@@ -11,7 +11,8 @@ import {
 } from "remotion";
 import { captionLineHeight, useLayout } from "../layout";
 import { captionStyle, colors, headingFont } from "../theme";
-import { isRtl } from "./text";
+import { arabicScale, captionBacking } from "./captionLook";
+import { bidiGroups, bidiRuns, isRtl, sceneRtl } from "./text";
 import story from "./story.json";
 import { sceneVoice, type SceneId } from "./voice";
 
@@ -103,15 +104,20 @@ type NarrationProps = {
   readonly fontSize?: number;
   readonly maxChars?: number;
   readonly align?: "start" | "center";
-  // A soft backing sized to the words, for captions over a bright photo or
-  // clip (storyboard-and-gates.md, "Captions that earn their place").
+  // A backing sized to the words, on by default: an opaque box in a colour worked out from the theme
+  // (captionLook.ts), so the caption keeps 4.5:1 over a white, a black and a grey frame. On the template's
+  // plain background it can't be seen. `scrim={false}` leaves it off where what is behind the words is
+  // known to be plain and dark.
   readonly scrim?: boolean;
 };
 
 // Words of the caption page not yet spoken. Most viewers watch muted and read
-// ahead: at 0.5 they read at 4.8:1 on the template's background (0.3 gave
-// 2.5:1), and the spoken words still stand apart from them at 3.4:1.
-export const upcomingOpacity = 0.5;
+// ahead: at 0.6 they read at 6.5:1 on the template's background (0.5 gave 4.8:1,
+// 0.3 gave 2.5:1) and the spoken words still stand apart from them at 2.5:1.
+// The backing below is opaque, so these ratios hold over any picture.
+export const upcomingOpacity = 0.6;
+
+const backingColour = captionBacking(colors, upcomingOpacity, captionStyle === "karaoke").color;
 
 // The narrator's line for a scene, with captions that follow the voice.
 export const Narration: React.FC<NarrationProps> = ({
@@ -124,18 +130,22 @@ export const Narration: React.FC<NarrationProps> = ({
   fontSize,
   maxChars,
   align = "start",
-  scrim = false,
+  scrim = true,
 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const layout = useLayout();
   const scene = sceneVoice(id);
   const ms = ((frame - scene.voiceFrom) / fps) * 1000;
+  const shown = scene.captions.filter(
+    (_, i) => !hideWords?.some(([from, to]) => i >= from && i <= to),
+  );
+  // Right to left is decided for the whole scene, so a page that names a tool in Latin letters stays
+  // right to left; Arabic-script text is set a little larger, so a line holds fewer characters.
+  const rtlScene = sceneRtl(shown.map((w) => w.text));
   const pages = toPages(
-    scene.captions.filter(
-      (_, i) => !hideWords?.some(([from, to]) => i >= from && i <= to),
-    ),
-    maxChars ?? layout.captionMaxChars,
+    shown,
+    Math.floor((maxChars ?? layout.captionMaxChars) / (rtlScene ? arabicScale : 1)),
   );
   const index = pages.findIndex((page, i) => {
     const next = pages[i + 1];
@@ -157,19 +167,23 @@ export const Narration: React.FC<NarrationProps> = ({
         />
       ) : null}
       {showCaptions && CAPTIONS && page ? (() => {
-        const rtl = isRtl(page.words.map((w) => w.text).join(""));
-        const size = fontSize ?? layout.captionSize;
+        const rtl = rtlScene || isRtl(page.words.map((w) => w.text).join(""));
+        const latinSize = fontSize ?? layout.captionSize;
+        const size = rtl ? latinSize * arabicScale : latinSize;
         return (
         <Interactive.Div
           name="Captions"
           key={index}
+          dir={rtl ? "rtl" : "ltr"}
           style={{
             position: "absolute",
             left: left ?? layout.left,
             right: right ?? layout.right,
             top:
               (top ?? layout.captionTop) -
-              (rtl ? 2 * size * (captionLineHeight.arabic - captionLineHeight.latin) : 0),
+              (rtl
+                ? 2 * (size * captionLineHeight.arabic - latinSize * captionLineHeight.latin)
+                : 0),
             textAlign: align,
             direction: rtl ? "rtl" : "ltr",
             fontFamily: headingFont,
@@ -202,7 +216,7 @@ export const Narration: React.FC<NarrationProps> = ({
             style={
               scrim
                 ? {
-                    backgroundColor: "rgba(0, 0, 0, 0.38)",
+                    backgroundColor: backingColour,
                     padding: "0.08em 0.3em",
                     borderRadius: "0.18em",
                     boxDecorationBreak: "clone",
@@ -211,27 +225,61 @@ export const Narration: React.FC<NarrationProps> = ({
                 : undefined
             }
           >
-            {page.words.map((word, i) => (
+            {bidiGroups(page.words.map((w) => w.text)).map((group) => {
               // The space stays outside the word, so lines break between
               // words but never inside one ("mshmsh-video", "30-second").
-              <Fragment key={i}>
-                {i === 0 ? "" : (word.text.match(/^\s*/)?.[0] ?? "")}
-                <span
-                  style={{
-                    whiteSpace: "nowrap",
-                    // karaoke: the spoken word in the accent, the words to come dimmed;
-                    // phrase: the whole phrase as it is, in the text colour.
-                    color:
-                      captionStyle === "karaoke" && ms >= word.startMs && ms < word.endMs
-                        ? colors.accent
-                        : colors.text,
-                    opacity: captionStyle === "karaoke" && ms < word.startMs ? upcomingOpacity : 1,
-                  }}
-                >
-                  {word.text.trim()}
-                </span>
-              </Fragment>
-            ))}
+              const spaceBefore = (i: number) =>
+                i === 0 ? "" : (page.words[i].text.match(/^\s*/)?.[0] ?? "");
+              const one = (i: number, isolated: boolean) => {
+                const word = page.words[i];
+                return (
+                  <Fragment key={i}>
+                    {isolated && i !== group.from ? spaceBefore(i) : null}
+                    <span
+                      style={{
+                        whiteSpace: "nowrap",
+                        // karaoke: the spoken word in the accent, the words to come dimmed;
+                        // phrase: the whole phrase as it is, in the text colour.
+                        color:
+                          captionStyle === "karaoke" && ms >= word.startMs && ms < word.endMs
+                            ? colors.accent
+                            : colors.text,
+                        opacity: captionStyle === "karaoke" && ms < word.startMs ? upcomingOpacity : 1,
+                      }}
+                    >
+                      {rtl && !isolated
+                        ? bidiRuns(word.text.trim()).map((run, k) =>
+                            run.ltr ? (
+                              <bdi key={k} dir="ltr">
+                                {run.text}
+                              </bdi>
+                            ) : (
+                              run.text
+                            ),
+                          )
+                        : word.text.trim()}
+                    </span>
+                  </Fragment>
+                );
+              };
+              const indexes = Array.from({ length: group.to - group.from + 1 }, (_, k) => group.from + k);
+              // Latin words that follow each other sit in one left-to-right isolate (bdi).
+              return rtl && group.ltr ? (
+                <Fragment key={group.from}>
+                  {spaceBefore(group.from)}
+                  <bdi dir="ltr">{indexes.map((i) => one(i, true))}</bdi>
+                </Fragment>
+              ) : (
+                <Fragment key={group.from}>
+                  {indexes.map((i) => (
+                    <Fragment key={i}>
+                      {spaceBefore(i)}
+                      {one(i, false)}
+                    </Fragment>
+                  ))}
+                </Fragment>
+              );
+            })}
           </span>
         </Interactive.Div>
         );

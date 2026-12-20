@@ -32,7 +32,7 @@ export const directionOf = (words: string[]): "rtl" | "ltr" => {
 <div dir={directionOf(words)} lang={lang}>{/* one span per word */}</div>
 ```
 
-The template's `Narration` decides each caption page the same way.
+The template's `Narration` decides it for the whole scene (`sceneRtl` in `story/text.ts`), so a page that names a tool in Latin letters more often than it uses Arabic ones stays right to left. It sets `dir` on the container and puts every Latin word or run of digits in `<bdi dir="ltr">` (`bidiRuns`; Latin words that follow each other share one isolate, `bidiGroups`, or "Visual Studio Code" reads backwards): the neutral punctuation around a Latin run (`!`, `?`, `.`) belongs to the right-to-left line, not to the run, and a closing `؟` stays at the line's left end.
 
 ## Animate words, not letters
 

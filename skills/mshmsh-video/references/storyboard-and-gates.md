@@ -148,8 +148,8 @@ The standard is clear word-by-word or phrase captions in the safe zone (`Narrati
 - **Group size by energy:** 2 to 3 words for high energy, 3 to 5 conversational, 4 to 6 calm. Break at a sentence end, at a pause of 150 ms or more, or at the word limit. One group on screen at a time.
 - **Not at 0 s.** A caption that is there on the very first frame looks pre-existing; start it 0.1 to 0.3 s in.
 - **Fade the group or its words, not both:** the opacities multiply and read as a pop.
-- **Words not yet spoken stay readable.** Most viewers watch muted and read ahead. `Narration` dims them to 50% (`upcomingOpacity`): 4.8:1 on the template's background, where 30% gave 2.5:1. With a brand's own colours, work out the ratio of the text colour at 50% over the background and keep it at 4.5:1 or more.
-- **Over footage:** pick by the brightness behind the text (0 to 255): under 60, light text needs nothing; plain captions over anything brighter get a scrim sized to the text at 30 to 40% opacity, never a full-width bar. Never over the speaker's face.
+- **Words not yet spoken stay readable.** Most viewers watch muted and read ahead. `Narration` dims them to 60% (`upcomingOpacity`): 6.5:1 on the template's background, where 30% gave 2.5:1 and 50% 4.8:1. The caption's backing is opaque and `captionBacking` (story/captionLook.ts) picks its colour from the theme, so the text, the accent and a dimmed word keep 4.5:1 or more over a white, a black and a grey frame; review-check notes a caption that doesn't.
+- **Over footage:** pick by the brightness behind the text (0 to 255): under 60, light text needs nothing; `Narration` backs every caption with an opaque box sized to the words (`scrim`, on by default; `scrim={false}` where the picture is known to be plain and dark), never a full-width bar. Never over the speaker's face.
 - **Burned-in subtitles.** Footage may already carry subtitles in only part of the clip: check a 1 frame-a-second contact sheet (toolbox.md, "Verification tools") before placing captions.
 - **Don't caption what the screen already says:** hide those words with `hideWords`, and never let the narrator read a title on screen word for word.
 

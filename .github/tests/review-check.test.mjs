@@ -89,10 +89,12 @@ test("Sorani and Arabic captions and titles get room between their lines, and ca
   // line's ink is 90 px tall (English 59), and two lines' letters overlap by 25 px at 1.18; at 1.6 they clear.
   assert.ok(arabic >= 1.6, `Arabic-script line height ${arabic}: two Sorani lines' letters collide below 1.6`);
   assert.match(narration, /lineHeight: rtl \? captionLineHeight\.arabic : captionLineHeight\.latin/, "captions take the Arabic-script line height when they read right to left");
-  assert.match(narration, /2 \* size \* \(captionLineHeight\.arabic - captionLineHeight\.latin\)/, "a right-to-left caption moves up by what its taller lines add");
+  // Its size is also larger (arabicScale), so it moves up by two lines of the larger, taller kind less two Latin ones.
+  assert.match(narration, /2 \* \(size \* captionLineHeight\.arabic - latinSize \* captionLineHeight\.latin\)/, "a right-to-left caption moves up by what its taller, larger lines add");
   assert.match(title, /lineHeight: isRtl\(text\) \? captionLineHeight\.arabic/, "titles take the Arabic-script line height too");
   const top = Number(layout.match(/const captionTop = \(reels \? (\d+)/)?.[1]);
-  const bottom = top - 2 * 64 * (arabic - latin) + 2 * 64 * arabic;
+  const scale = 1.12; // arabicScale in story/captionLook.ts
+  const bottom = top - 2 * (64 * scale * arabic - 64 * latin) + 2 * 64 * scale * arabic;
   assert.ok(bottom <= 1330, `two Sorani caption lines end at y ${bottom.toFixed(0)} on reels`);
 });
 
