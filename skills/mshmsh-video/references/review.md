@@ -12,7 +12,8 @@ Adapted from HeyGen's HyperFrames `review.md` and its `check` warnings (Apache-2
    | --- | --- | --- |
    | Line unread | a line meant to be read is on screen for less than 0.5 s + 0.3 s a word (the last line: under 2 s) | the ending's hold; titles by hand |
    | Dead stretch | more than 3 s with nothing new on screen | on the render (frozen picture) |
-   | Text too small | text meant to be read under 2.6% of the frame's short side (28 px at 1080 wide) | every literal `fontSize` in the code |
+   | Text too small | text meant to be read under 2.6% of the frame's short side (28 px at 1080 wide), or of the width on a landscape video (50 px at 1920) | every literal `fontSize` in the code and every size default of a component |
+   | Screen too small to read | a page in a `<Laptop>` or `<Phone>` whose 16 px text ends up under that floor, after a zoom written as a number | the frame's `width` and any `scale` around it |
    | Empty first frame | frame 0 is black, empty or only a logo; it is the thumbnail on social players | on the render (black or empty; a logo alone by eye) |
    | Floating in a void | at a scene's start or middle, the picture above the captions is empty, or everything in it sits in under 30% of the frame (the hero should fill 40%) | on the render, every scene's start and middle (the last scene is let off: an end card is compact) |
    | Silent film | a video over 15 s that tells something has no music or sound (unless the person asked for silence) | on the render (no audio, silence, loudness) |

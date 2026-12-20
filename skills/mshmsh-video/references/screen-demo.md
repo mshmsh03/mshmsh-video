@@ -311,6 +311,8 @@ Popups and new tabs are separate pages with separate videos: catch them with `co
    ```
 
    `trimBefore` skips frames at the start of the file; `playbackRate` speeds the whole take. `ShotVideo` is muted and fills the screen, pinned to the top. A phone recording goes in `<Phone width={...}>` the same way.
+
+   The frame shrinks the page: at 900 px wide the laptop shows the page's 16 px text at about 10 px, too small to read on a phone (review-check says so). For a moment the viewer must read, zoom in on that part (`<ShotVideo ... style={{ transform: "scale(3)", transformOrigin: "20% 10%" }} />`, or animate the zoom), or cut to a screenshot of it; the whole laptop is a glimpse.
 5. **Time it to the voice.** Line the clip's key moments up with the narration words in `voice.json`: the click lands on the word that names it. If one stretch is too slow, cut the clip into two `ShotVideo`s with different `trimBefore` values rather than speeding everything up.
 6. **Zoom in on the detail** by scaling the mockup or the clip's wrapper toward the button or field the voice mentions, then back out; a full desktop screen in a 1080-wide reel is unreadable otherwise (production.md, "Pitfalls").
 

@@ -9,6 +9,7 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
+import { useLayout } from "../layout";
 import { colors, headingFont } from "../theme";
 import { findMedia, isGifFile, isVideoFile } from "./media";
 import { kenBurns } from "./motion";
@@ -54,6 +55,7 @@ export const PhotoFill: React.FC<PhotoFillProps> = ({
 }) => {
   const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();
+  const { minText } = useLayout();
   const media = findMedia(base);
   const position = `${focusX * 100}% ${focusY * 100}%`;
   let scale = kenBurns(frame, frames ?? durationInFrames, from, to);
@@ -123,7 +125,7 @@ export const PhotoFill: React.FC<PhotoFillProps> = ({
               justifyContent: "center",
               color: colors.muted,
               fontFamily: headingFont,
-              fontSize: 48,
+              fontSize: Math.max(48, minText),
             }}
           >
             {fallback ?? `photos/${base}`}

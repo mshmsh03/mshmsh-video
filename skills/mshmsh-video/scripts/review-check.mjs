@@ -71,7 +71,9 @@ const DESTINATIONS = {
 const posts = postFlag !== null
   ? postFlag.split(",").map((p) => p.trim().toLowerCase()).filter(Boolean)
   : platform === "reels" ? ["tiktok", "reels", "shorts"] : platform === "whatsapp" ? ["whatsapp"] : [];
-const minText = Math.ceil(28 * k);
+// The smallest text to read: 2.6% of the short side, and of the width on a landscape video,
+// which is mostly watched small, in a portrait feed (layout.ts has the same rule).
+const minText = Math.ceil(height / width < 0.75 ? 0.026 * width : 28 * k);
 const vertical = height / width > 1.5;
 
 // --- Script and timings ---------------------------------------------------
@@ -179,12 +181,52 @@ const walkPublic = (dir) => {
 walkPublic("public");
 const photoBases = new Set([...publicFiles].filter((f) => f.startsWith("photos/")).map((f) => f.slice(7).replace(/\.\w+$/, "").toLowerCase()));
 
+// A page shown inside a device frame shrinks with it. screen-demo.md captures a laptop page
+// 1440 px wide and a phone page 390 px wide; Devices.tsx pads the screen by 1.8% (Laptop) and
+// 3.5% (Phone) of the frame's width on each side. A page's 16 px body text then shows at
+// 16 x screen / page width, times any zoom written as a number (scale(3)). A zoom that moves
+// can't be read from the code: the review sheet checks those.
+const DEVICES = { Laptop: { page: 1440, screen: 1 - 2 * 0.018 }, Phone: { page: 390, screen: 1 - 2 * 0.035 } };
+const deviceText = (file, text) => {
+  for (const m of text.matchAll(/<(Laptop|Phone)\b/g)) {
+    const lineStart = text.lastIndexOf("\n", m.index) + 1;
+    if (/^\s*\/\//.test(text.slice(lineStart, m.index))) continue;
+    const close = text.indexOf(`</${m[1]}>`, m.index);
+    const selfClose = text.indexOf("/>", m.index);
+    const end = close >= 0 ? close : selfClose >= 0 ? selfClose : text.length;
+    const block = text.slice(m.index, end);
+    const given = block.match(/\bwidth=\{([^}]*)\}/)?.[1];
+    if (!given) continue;
+    const sum = given.replace(/\blayout\.width\b/g, width).replace(/\blayout\.height\b/g, height)
+      .replace(/\bwidth\b/g, width).replace(/\bheight\b/g, height).replace(/\bk\b/g, k);
+    if (!/^[\d.\s*+\-/()]+$/.test(sum)) continue;
+    let frame;
+    try { frame = Function(`return (${sum});`)(); } catch { continue; }
+    if (!(frame > 0)) continue;
+    let zoom = 1, moving = false;
+    for (const z of block.matchAll(/\bscale(?:\(\s*([^)]*)\)|\s*:\s*([^,}\n]*))/g)) {
+      const value = (z[1] ?? z[2]).trim().replace(/^["'`]|["'`]$/g, "");
+      if (/^\d+(\.\d+)?$/.test(value)) zoom *= Number(value);
+      else moving = true;
+    }
+    if (moving) continue;
+    const d = DEVICES[m[1]];
+    const shown = (16 * frame * d.screen / d.page) * zoom;
+    if (shown < minText) {
+      const line = text.slice(0, m.index).split("\n").length;
+      note("P1", `${file.split("\\").join("/")}:${line}`, `the page in this <${m[1]} width={${given}}> shows its 16 px text at about ${Math.round(shown)} px (text to read needs ${minText} px)`, "zoom in on the part to read (a scale on the Shot or the frame), or keep it a glimpse and let the narration carry it");
+    }
+  }
+};
+
 for (const file of files) {
+  deviceText(file, readFileSync(file, "utf8"));
   const lines = readFileSync(file, "utf8").split("\n");
   lines.forEach((text, i) => {
     const where = `${file.split("\\").join("/")}:${i + 1}`;
     if (/^\s*\/\//.test(text)) return;
-    for (const m of text.matchAll(/fontSize(?::\s*|=\{)(\d+(?:\.\d+)?)\b(?!\s*\*)/g)) {
+    // fontSize: 34, fontSize={34}, and a component's default: ({ fontSize = 34 }) or ({ fontSize: size = 34 }).
+    for (const m of text.matchAll(/fontSize(?::\s*|=\{|(?::\s*[A-Za-z_$][\w$]*)?\s*=\s*)(\d+(?:\.\d+)?)\b(?!\s*[*.])/g)) {
       if (Number(m[1]) < minText) note("P1", where, `fontSize ${m[1]} is under ${minText} px, too small to read on a phone`, "cut words instead of shrinking the type");
     }
     if (/Math\.random\(|Date\.now\(|new Date\(/.test(text)) note("P0", where, "Math.random(), Date.now() or new Date() gives a different frame each render", "use random(seed) from remotion and frame-driven values");

@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-20, a text floor for landscape videos, and screens too small inside device frames
+
+The smallest text was 2.6% of the short side, so a 1920 x 1080 video kept 28 px: about 1 mm on a phone in a portrait feed, where most landscape videos are watched. A page shown inside a `<Laptop>` shrank to about 10 px with no note. Item 8 of the 2026 video research.
+
+- **The floor on a landscape video is 2.6% of the width** (50 px at 1920, 34 at 1280), in `layout.ts` (`minText`) and in review-check. Vertical, square and 4:5 keep 2.6% of the short side.
+- **review-check works out the size of a page inside a `<Laptop>` or `<Phone>`** (a 1440 px laptop page, a 390 px phone page, as screen-demo.md captures them): its 16 px text at the frame's `width`, times a zoom written as a number. Under the floor is a P1 with the size it ends up at. A zoom that moves is left to the review sheet.
+- **review-check reads a component's default size** (`({ fontSize = 34 })`), not only `fontSize: 34`.
+- **The template's own text follows the floor:** Counter's label, Terminal's text and title bar, PhotoFill's missing-photo line and the draft badge no longer sit under 50 px on a landscape video, and the landscape `labelSize` is at least the floor.
+- motion.md, review.md, storyboard-and-gates.md, screen-demo.md and the HyperFrames spec say so.
+- Tests: `.github/tests/text-floor.test.mjs`, 5 tests; all failed before the change. 13 wrong versions planted on purpose were each caught. On the owner's projects: the three landscape videos get notes for text at 28 to 48 px; one vertical video gets four for laptops and phones shown at 820 and 220 px; the others get none.
+
 ## 2026-12-20, each destination's limits, and a cover picture
 
 A video was checked against no app's limits: a 70 s video for WhatsApp Status, a 95 s Reel run as an ad or a 4-minute Short passed review and was then cut or refused by the app. Item 7 of the 2026 video research.

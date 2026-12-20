@@ -41,7 +41,9 @@ export type Layout = {
   readonly captionMaxChars: number;
   readonly titleSize: number;
   readonly labelSize: number;
-  // The smallest text a viewer should have to read: 2.6% of the short side.
+  // The smallest text a viewer should have to read: 2.6% of the short side, and on a
+  // landscape video 2.6% of the width (50 px at 1920), since it is mostly watched small,
+  // in a portrait feed on a phone.
   readonly minText: number;
 };
 
@@ -53,7 +55,7 @@ export const layoutFor = (
   const ratio = height / width;
   // Everything below is designed at 1080 on the short side, then scaled.
   const k = Math.min(width, height) / 1080;
-  const minText = Math.ceil(28 * k);
+  const minText = Math.ceil(ratio < 0.75 ? 0.026 * width : 28 * k);
   if (ratio > 1.5) {
     const p = platform ?? "whatsapp";
     const reels = p === "reels";
@@ -92,7 +94,7 @@ export const layoutFor = (
       captionSize: 56 * k,
       captionMaxChars: 46,
       titleSize: 96 * k,
-      labelSize: 34 * k,
+      labelSize: Math.max(34 * k, minText),
       minText,
     };
   }

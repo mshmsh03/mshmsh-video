@@ -1,5 +1,6 @@
 import type React from "react";
 import { useCurrentFrame, useVideoConfig } from "remotion";
+import { useLayout } from "../layout";
 import { colors, monoFont } from "../theme";
 import { Sfx } from "./Sfx";
 
@@ -35,10 +36,13 @@ type TerminalProps = {
 export const Terminal: React.FC<TerminalProps> = ({
   title,
   lines,
-  fontSize = 34,
+  fontSize: givenSize,
   style,
 }) => {
   const frame = useCurrentFrame();
+  // Never under the smallest text to read (layout.ts: 50 px on a 1920 x 1080 video).
+  const { minText } = useLayout();
+  const fontSize = givenSize ?? Math.max(34, minText);
   const { fps } = useVideoConfig();
   const t = frame / fps;
   const visible = lines.filter((line) => t >= line.at);
@@ -65,7 +69,7 @@ export const Terminal: React.FC<TerminalProps> = ({
           backgroundColor: colors.panel,
           borderBottom: `2px solid ${colors.border}`,
           fontFamily: monoFont,
-          fontSize: 28,
+          fontSize: Math.max(28, minText),
           color: colors.muted,
         }}
       >

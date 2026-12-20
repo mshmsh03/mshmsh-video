@@ -60,7 +60,8 @@ Position and size may bounce. Opacity and colour never do: interpolate them with
 - **Arabic and Kurdish:** per-letter reveals break the joined letters. Use the per-word or whole-line entrances.
 - **Holds.** A line the viewer must read stays on screen about 0.5 s plus 0.3 s a word; the video's last line at least 2 s. A one- or two-word chapter line may hold 0.4 s. Then it leaves with a blur-out and fade of 0.13 to 0.25 s, word by word, or with the scene's move.
 - **Size.** A title is 4 to 9% of the frame height (77 to 173 px at 1920 tall), one or two lines. Quiet lines 2.5 to 4%, against hero words that fill 60 to 90% of the width. One highlighted word in the accent colour, and it carries meaning.
-- **Text meant to be read** is at least 2.6% of the frame's short side (28 px at 1080 wide). Too many words: cut words, never shrink the type.
+- **Text meant to be read** is at least 2.6% of the frame's short side (28 px at 1080 wide), and on a landscape video 2.6% of the width (50 px at 1920): a landscape video is mostly watched small, in a portrait feed, where 28 px is about 1 mm tall. `layout.minText` has the number for the format. Too many words: cut words, never shrink the type.
+- **A page inside a device frame shrinks with it.** A 1440 px page in a 900 px `<Laptop>` shows its 16 px text at about 10 px; a 390 px phone page needs a `<Phone>` about 760 px wide to reach 28 px. To have the screen read, zoom in on the part that matters (a `scale` on the `Shot` or the frame); a whole laptop is a glimpse, and the narration carries it.
 
 ## Rhythm and the beat grid
 
