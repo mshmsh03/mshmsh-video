@@ -66,6 +66,7 @@ Write `REVIEW.md` in the project root and put its short form in the delivery mes
 - the creative calls you made, and the storylines you didn't build;
 - what you measured and what you only looked at; what nobody checked (the sound was measured, not heard);
 - the weakest shot, and what you would change with more time;
-- warnings you kept on purpose, and why.
+- warnings you kept on purpose, and why;
+- where it will be posted and that its limits passed (length, size, frame rate), with the cover picture to upload for TikTok and Reels.
 
 The next session reads it before changing anything.
