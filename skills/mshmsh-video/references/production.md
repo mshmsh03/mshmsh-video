@@ -345,7 +345,8 @@ You can't hear the video, so measure it and look at frames:
   `align-words.py`), the voice script matches pauses to punctuation with a
   small alignment; with it, the words are aligned to the voice and this
   mostly goes away. The pause matching skips abbreviations like "Mr.",
-  and you should write "Mister" in `say` anyway. If a word still takes over a second,
+  and you should write "Mister" in `say` anyway. If a word still takes over a second
+  (a number may take as long as it is spoken: "310" is "three hundred and ten", a year is read in pairs),
   check `make-voice.mjs`'s "x/y breaks" line and rephrase. Long Sorani words
   («وردەکارییەکان», 13 letters) really do take a second or a little more; if
   every break matched, that is fine.

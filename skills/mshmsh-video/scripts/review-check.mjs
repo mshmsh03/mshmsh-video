@@ -83,6 +83,35 @@ const voice = readJson(voicePath);
 const RTL = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/u;
 const BANNED = /\b(unlock|seamless(ly)?|supercharge[sd]?|game[- ]changer|revolutioni[sz]e[sd]?|effortless(ly)?|in seconds)\b/i;
 const words = (text) => (text ?? "").trim().split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w));
+// How many words a token is spoken as: "310" is "three hundred and ten" (5), "1968" is read in
+// pairs, "nineteen sixty-eight" (3), "3.5" is "three point five". Letters count as one word.
+const below100 = (n) => (n < 20 || n % 10 === 0 ? 1 : 2);
+const countWords = (n) => {
+  if (n < 100) return n === 0 ? 1 : below100(n);
+  if (n < 1000) return below100(Math.floor(n / 100)) + 1 + (n % 100 ? 1 + below100(n % 100) : 0);
+  if (n < 1e6) return countWords(Math.floor(n / 1000)) + 1 + (n % 1000 ? (n % 1000 < 100 ? 1 : 0) + countWords(n % 1000) : 0);
+  return String(n).length;
+};
+const spokenWords = (token) => {
+  const text = token.replace(/[\u0660-\u0669]/g, (d) => d.charCodeAt(0) - 0x660).replace(/[\u06F0-\u06F9]/g, (d) => d.charCodeAt(0) - 0x6f0);
+  const runs = text.match(/\d+(?:,\d{3})*(?:\.\d+)?/g);
+  if (!runs) return 1;
+  let spoken = text.replace(/[\d,.]/g, "").length ? 1 : 0;
+  for (const run of runs) {
+    const [whole, decimals] = run.replace(/,/g, "").split(".");
+    const year = /^(1[0-9]|20)\d\d$/.test(whole) && !/00$/.test(whole);
+    spoken += year ? below100(Number(whole.slice(0, 2))) + (Number(whole.slice(2)) < 10 ? 2 : below100(Number(whole.slice(2)))) : countWords(Number(whole));
+    if (decimals) spoken += 1 + decimals.length;
+  }
+  return spoken;
+};
+// The longest a caption may hold before it looks like a pause matched to the wrong break: a second
+// for a plain word, and for a number the time it takes to say it (about 0.4 s a word), a little
+// more when a comma or full stop follows it.
+const holdAllowance = (token) => {
+  if (!/\p{Nd}/u.test(token)) return 1;
+  return Math.max(1, 0.4 * spokenWords(token)) + (/[,.:;!?]$/.test(token.trim()) ? 0.3 : 0);
+};
 const hasRtl = story?.scenes?.some((s) => RTL.test(s.text ?? "")) ?? false;
 
 for (const p of posts.filter((p) => !DESTINATIONS[p])) note("P1", "--post", `${p} is not a destination review-check knows (it knows ${Object.keys(DESTINATIONS).join(", ")})`, "use those names, or check that app's limits by hand");
@@ -127,7 +156,7 @@ if (story && voice) {
       for (const c of v.captions ?? []) {
         const span = (c.endMs - c.startMs) / 1000;
         const letters = c.text.replace(/[^\p{L}]/gu, "").length;
-        if (span > 1 && !voice.draft) {
+        if (span > holdAllowance(c.text.trim()) && !voice.draft) {
           note(letters >= 12 ? "P2" : "P1", `scene ${s.id}, "${c.text.trim()}"`, `one word spans ${span.toFixed(2)} s: a pause was matched to the wrong break`, 'check make-voice\'s "breaks" line and rephrase', v.startSeconds + v.voiceFrom / fps + c.startMs / 1000);
         }
       }
@@ -429,14 +458,29 @@ if (video) {
         if (worst) note("P1", "picture", `stripes once the apps compress it: ${worst.bands} bands of ${worst.px} px or more in a gradient`, "lay <Grain /> (story/Grain.tsx) over the gradient, or use a solid fill", worst.at);
       }
 
-      // The first frame is the thumbnail.
-      const stats = ff(["-i", video, "-vf", "signalstats,metadata=print:file=-", "-frames:v", "1", "-f", "null", "-"]);
-      const yavg = Number(stats.match(/YAVG=([\d.]+)/)?.[1] ?? NaN);
-      const ylow = Number(stats.match(/YLOW=([\d.]+)/)?.[1] ?? NaN);
-      const yhigh = Number(stats.match(/YHIGH=([\d.]+)/)?.[1] ?? NaN);
-      if (!Number.isNaN(yavg)) {
-        measured.frame0 = { yavg, spread: yhigh - ylow };
-        if (yavg < 12 || yhigh - ylow < 20) note("P0", "frame 0", "black or nearly empty; it is the thumbnail on social players", "open on a face, the result or one bold line", 0);
+      // The first frame is the thumbnail. Is anything on it? A big number on a flat background covers
+      // under 10% of the frame, so the share of pixels that differ clearly from the background (the
+      // most common level) is what counts, not the spread between the 10th and 90th percentile.
+      const raw0 = spawnSync("ffmpeg", ["-v", "error", "-i", video, "-frames:v", "1", "-vf", "scale=192:-2:flags=area", "-f", "rawvideo", "-pix_fmt", "gray", "-"], { maxBuffer: 1 << 26 }).stdout;
+      if (raw0 && raw0.length > 0) {
+        const hist = new Array(256).fill(0);
+        let sum = 0;
+        for (const y of raw0) { hist[y]++; sum += y; }
+        let background = 0, best = -1;
+        for (let level = 0; level < 256; level++) {
+          let near = 0;
+          for (let d = -6; d <= 6; d++) near += hist[level + d] ?? 0;
+          if (near > best) { best = near; background = level; }
+        }
+        let ink = 0, strongest = 0;
+        for (let level = 0; level < 256; level++) {
+          const gap = Math.abs(level - background);
+          if (gap >= 40) ink += hist[level];
+          if (hist[level] && gap > strongest) strongest = gap;
+        }
+        const share = ink / raw0.length;
+        measured.frame0 = { yavg: sum / raw0.length, share, strongest };
+        if (share < 0.01 || strongest < 64) note("P0", "frame 0", "black or nearly empty; it is the thumbnail on social players", "open on a face, the result or one bold line", 0);
       }
 
       const black = ff(["-i", video, "-vf", "blackdetect=d=0.4:pix_th=0.03", "-an", "-f", "null", "-"]);

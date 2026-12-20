@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-20, two false alarms in review-check: a big number on frame 0, and numbers held over a second
+
+The test round (four builds, 2026-12-20) found two notes that fired on work that was right. Both new builds opened on one big number, as the skill advises, and got a P0 "frame 0 black or nearly empty"; three of four builds got a P1 "one word spans 1 s" on a number.
+
+- **Frame 0 is measured by what is on it, not by the spread of brightness.** One big number covers under 10% of the frame, so the 10th and 90th percentiles saw only background. review-check now takes the most common level as the background and counts the share of pixels that differ clearly from it (40 levels); it is a P0 when that share is under 1% or nothing stands out by 64 levels. A black frame, a flat colour, a 1 px speck, a small caption alone (0.5%) or a dim shape still get it; one bold number or word (3 to 6%), also on pure black, a picture and dark ink on a light frame do not. The two round frames (t1's "80", d2's "310") pass.
+- **A number is allowed the time it takes to say it.** "310" is "three hundred and ten", a year is read in pairs ("nineteen sixty-eight"), and Arabic-Indic and Persian digits count too: 0.4 s a spoken word, at least a second, and 0.3 s more after a comma or full stop. A plain word held over a second is still flagged, and so is a number held much longer than it is spoken (a "310" held 2.4 s). None of the numbers the round flagged is flagged any more. A web address like "cafes.example/stats" is still a P2 (it is spoken as "cafes dot example slash stats").
+- review.md, production.md and SKILL.md say so.
+- Tests: `.github/tests/false-alarms.test.mjs`, 9 tests (frames made with ffmpeg; the round's four builds' voice files and t1's and d2's real frame 0, skipped with a message when those files are missing); 6 failed before the change. 16 wrong versions planted on purpose were each caught, one of them (counting faint pixels as ink) only after a test was added for it.
+
 ## 2026-12-20, captions, music and fonts chosen per brief
 
 Every video got the same three things when nobody chose: captions word by word in the accent, a music bed under everything, and JetBrains Mono (on the skill's own list of where generated design lands) as soon as design.md named no mono font. Item 10 of the 2026 video research; the stop for missing fonts was already there.

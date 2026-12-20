@@ -15,7 +15,7 @@ Adapted from HeyGen's HyperFrames `review.md` and its `check` warnings (Apache-2
    | Text too small | text meant to be read under 2.6% of the frame's short side (28 px at 1080 wide), or of the width on a landscape video (50 px at 1920) | every literal `fontSize` in the code and every size default of a component |
    | Stripes in a gradient | 5 or more bands side by side, each 60 px or wider at 1080, in nine frames compressed the way the apps compress an upload (x264 crf 23) | the rendered file |
    | Screen too small to read | a page in a `<Laptop>` or `<Phone>` whose 16 px text ends up under that floor, after a zoom written as a number | the frame's `width` and any `scale` around it |
-   | Empty first frame | frame 0 is black, empty or only a logo; it is the thumbnail on social players | on the render (black or empty; a logo alone by eye) |
+   | Empty first frame | frame 0 is black, empty or only a logo; it is the thumbnail on social players | on the render: under 1% of the frame differs clearly from the background, or nothing there stands out strongly (one bold number or word on a flat background passes; a logo alone by eye) |
    | Floating in a void | at a scene's start or middle, the picture above the captions is empty, or everything in it sits in under 30% of the frame (the hero should fill 40%) | on the render, every scene's start and middle (the last scene is let off: an end card is compact) |
    | Silent film | a video over 15 s that tells something has no music or sound (unless the person asked for silence) | on the render (no audio, silence, loudness) |
    | Narrator not heard | in a narrated video, the lines aren't at least 3 dB louder than the gaps between them: a scene without `<Narration>` plays no voice, and the loudness still passes on the music alone | on the render (a P0) |
@@ -24,7 +24,7 @@ Adapted from HeyGen's HyperFrames `review.md` and its `check` warnings (Apache-2
    | Flashing | more than 3 flashes in any second (WCAG 2.3.1): a white flash, slams and stamps repeated fast, quick cuts between bright and dark | on the render, over the whole frame: a reason to look, not a certificate |
    | Colour shift | the file isn't BT.709 in the video range, so players and YouTube shift its colours (a brand colour by about 10 levels) | on the render (the file's colour tags) |
    | Stale or draft voice | `voice.json` older than the words, or still draft timings | yes |
-   | Script tells | scenes over 26 words, "Introducing" first, the banned words, words stretched over 1 s | yes |
+   | Script tells | scenes over 26 words, "Introducing" first, the banned words, words stretched over 1 s (a number is allowed the time it takes to say it: "310" is four words) | yes |
    | Render faults | `Math.random()`, CSS animations, `staticFile` paths that don't exist, scenes still placeholders | yes |
 
 2. **The review sheets.** `node scripts/stills.mjs <CompositionId> review` renders every scene just after it starts and at its middle, every seam (just before the transition, its middle, just after), and tiles them into `out/stills/review/scenes.png`, `seams.png` and `phone.png` (the middles at 360 px wide, the size a phone shows them). Open all three. `legend.txt` says which file is which moment.
