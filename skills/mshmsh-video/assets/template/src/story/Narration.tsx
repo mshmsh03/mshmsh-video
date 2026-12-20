@@ -10,14 +10,15 @@ import {
   useVideoConfig,
 } from "remotion";
 import { captionLineHeight, useLayout } from "../layout";
-import { colors, headingFont } from "../theme";
+import { captionStyle, colors, headingFont } from "../theme";
 import { isRtl } from "./text";
 import story from "./story.json";
 import { sceneVoice, type SceneId } from "./voice";
 
 // story.json "captions": false turns every caption off in this cut, for a
 // version without subtitles; the voice still plays.
-const CAPTIONS = (story as { captions?: boolean }).captions !== false;
+// theme.ts's captionStyle "none" (design.md's choice) turns them off in every cut.
+const CAPTIONS = (story as { captions?: boolean }).captions !== false && captionStyle !== "none";
 
 type Word = { text: string; startMs: number; endMs: number };
 type Page = { words: Word[]; startMs: number; endMs: number };
@@ -218,11 +219,13 @@ export const Narration: React.FC<NarrationProps> = ({
                 <span
                   style={{
                     whiteSpace: "nowrap",
+                    // karaoke: the spoken word in the accent, the words to come dimmed;
+                    // phrase: the whole phrase as it is, in the text colour.
                     color:
-                      ms >= word.startMs && ms < word.endMs
+                      captionStyle === "karaoke" && ms >= word.startMs && ms < word.endMs
                         ? colors.accent
                         : colors.text,
-                    opacity: ms >= word.startMs ? 1 : upcomingOpacity,
+                    opacity: captionStyle === "karaoke" && ms < word.startMs ? upcomingOpacity : 1,
                   }}
                 >
                   {word.text.trim()}

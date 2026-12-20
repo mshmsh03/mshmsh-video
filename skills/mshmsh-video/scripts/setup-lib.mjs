@@ -27,7 +27,50 @@ export const parseDesignText = (text) => {
       (/sorani|kurdish/i.test(scriptPart) ? "IBM Plex Sans Arabic" : /arabic/i.test(scriptPart) ? "Noto Kufi Arabic" : undefined),
   };
   for (const k of Object.keys(fonts)) if (!fonts[k]) delete fonts[k];
-  return { named, fonts, kurdish: /sorani|kurdish/i.test(scriptPart) };
+  // "- Captions: phrase, because ..." and "- Music: none, because ...": the choice, then why.
+  const choice = (label, options) => {
+    const text = line(label).trim();
+    if (!text) return undefined;
+    const [, head, why] = text.match(/^(.*?)(?:,?\s*\bbecause\b\s*|\s+[-–—:;]\s+|$)(.*)$/i) ?? [];
+    const pick = Object.entries(options).find(([, re]) => re.test(head ?? text))?.[0];
+    return pick ? { pick, reason: (why ?? "").trim().replace(/\.$/, "") } : undefined;
+  };
+  const captions = choice("Captions", { none: /\b(none|off|no captions|without)\b/i, karaoke: /\b(karaoke|word[- ]by[- ]word|highlight)/i, phrase: /\b(phrase|line|plain|sentence)/i });
+  const music = choice("Music", { none: /\b(none|no music|silence|without)\b/i, bed: /\b(bed|under|track|beat)/i });
+  return {
+    named,
+    fonts,
+    kurdish: /sorani|kurdish/i.test(scriptPart),
+    ...(captions ? { captions: { style: captions.pick, reason: captions.reason } } : {}),
+    ...(music ? { music: { role: music.pick, reason: music.reason } } : {}),
+  };
+};
+
+// The choices a video must make for itself in design.md, instead of getting the template's:
+// fonts, captions and music (storyboard-and-gates.md, "design.md template").
+export const missingChoices = (design) =>
+  [!design?.fonts?.heading && "fonts", !design?.captions && "captions", !design?.music && "music"].filter(Boolean);
+
+// The lines theme.ts gets for the caption style and the music, with the reason design.md gave.
+export const themeChoices = (design) => {
+  const style = design?.captions?.style ?? "karaoke";
+  const role = design?.music?.role ?? "bed";
+  const why = (choice) => (choice?.reason ? `: ${choice.reason}` : choice ? "" : " (the template's default)");
+  return [
+    `// Captions${why(design?.captions)}. karaoke: the spoken word lights up in the accent; phrase: a`,
+    "// phrase at a time in the text colour; none: no captions.",
+    `export const captionStyle: "karaoke" | "phrase" | "none" = "${style}";`,
+    `// Music${why(design?.music)}. bed: under the whole video, dipping under the voice; none: no music.`,
+    `export const musicRole: "bed" | "none" = "${role}";`,
+  ].join("\n");
+};
+
+// The mono font: the one design.md or the brand kit names, else the body or headline font.
+// JetBrains Mono, the template's, is where generated design lands; and the chapter labels
+// use the mono font too, so small monospace caps labels stay a choice.
+export const monoFor = (designFonts, brandFonts) => {
+  const f = { ...(brandFonts ?? {}), ...(designFonts ?? {}) };
+  return f.mono ?? f.body ?? f.heading;
 };
 
 // What create-video writes into a new project. A folder that has one of these
