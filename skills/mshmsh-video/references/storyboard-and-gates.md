@@ -78,7 +78,7 @@ Adjectives are where the default look lives. Given "premium, modern, clean", eve
 **A look built from a medium** holds together when it is the rules of one medium, not a palette. A risograph look is five parts and nothing else: paper (one flat colour with a fibre noise, no gradients); ink A (every word that must be read); ink B (one fluorescent accent, one focus per frame); overprint (where inks overlap, a third colour, the B plate 3 px off register); halftone (every gradient is dots). Motion comes from the same medium: paper is cut and lifted, ink is printed plate by plate, glass refracts, clay is pressed.
 
 **Video facts:**
-- Full-screen linear gradients on dark backgrounds band (visible stripes) after H.264 compression: use a radial gradient, a solid fill, or a solid with a local glow.
+- A full-screen gradient on a dark background, radial ones too, turns into stripes once TikTok, Instagram or YouTube compress the upload (the render itself looks smooth). Lay `<Grain />` (story/Grain.tsx) right over it, or use a solid fill; review-check compresses frames the way the apps do and notes the stripes. The grain is tuned for dark gradients; over a lighter one, `opacity={0.2}` is enough.
 - An accent at 5% opacity disappears in compression: 15 to 25% for atmosphere, full strength for the focal element.
 - Inter, Space Grotesk, Instrument Serif, Geist and JetBrains Mono are where generated design lands. Use them when the brand does, not by default.
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-20, gradients that turn into stripes on the apps, and a grain that stops it
+
+A dark gradient looks smooth in the render, because Chrome dithers it, and turns into stripes about 100 px wide once TikTok, Instagram or YouTube compress the upload again. The skill advised a radial gradient, which bands the same way. Item 9 of the 2026 video research.
+
+- **review-check measures it:** nine frames of the render, each compressed the way the apps do (x264 crf 23) and read along seven lines; 5 or more neighbouring bands, each 60 px or wider at 1080 and a level or two apart going one way, are a P1 ("stripes once the apps compress it"). A soft vignette or a shaded wall makes 3 or 4 narrower bands and is left alone: no note on seven earlier renders.
+- **`<Grain />` (story/Grain.tsx, numbers in grain.ts):** coarse grey noise in soft-light at 40%, laid right over the gradient. Measured on two dark radial gradients shot in Chrome, rendered at crf 18 and compressed again: without it, 8 bands of about 100 px; with it, none at crf 23 or 26, and 3 bands at crf 28 on the darkest. The noise sits a little below mid-grey, so the background moves about 1 level. Fine grain, or 25 to 35%, banded again; as a CSS background image Chrome draws the same grain far fainter, so it is an inline SVG.
+- storyboard-and-gates.md, production.md, review.md, toolbox.md and SKILL.md say so.
+- Tests: `.github/tests/banding.test.mjs`, 3 tests (the grain one renders in Chrome when there is one); the stripes and the grain tests failed before the change. 10 of 11 wrong versions planted on purpose were caught; a 25% grain is not, as it passes at crf 23 and 26 in a still test and bands only in the sweep.
+
 ## 2026-12-20, a text floor for landscape videos, and screens too small inside device frames
 
 The smallest text was 2.6% of the short side, so a 1920 x 1080 video kept 28 px: about 1 mm on a phone in a portrait feed, where most landscape videos are watched. A page shown inside a `<Laptop>` shrank to about 10 px with no note. Item 8 of the 2026 video research.
