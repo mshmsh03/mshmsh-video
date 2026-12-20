@@ -359,6 +359,54 @@ if (video) {
         }
       }
 
+      // Banding. Chrome dithers a gradient as it draws it, so the render looks smooth, but the
+      // apps compress every upload again (about x264 crf 23) and flatten that dither: a dark
+      // gradient then shows stripes. So nine frames are compressed like that and read along
+      // seven lines across the picture. Stripes = at least 5 neighbouring bands, each 60 px or
+      // wider at 1080 and one or two levels from the last, all going one way: a plain dark
+      // radial gradient gives 8 bands of 96 px; a soft vignette or a shaded wall gives 3 or 4
+      // narrower ones, which nobody sees as stripes (measured on seven earlier renders).
+      if (v?.width && v?.height && duration > 0) {
+        const W = v.width, H = v.height;
+        const wide = Math.round(60 * (Math.min(W, H) / 1080));
+        const stripes = (get, n) => {
+          let best = { bands: 0, px: 0 }, seq = [], way = 0, start = 0;
+          const close = (end) => {
+            const value = get(start), length = end - start;
+            if (length < wide) { seq = []; way = 0; return; }
+            if (seq.length) {
+              const d = value - seq[seq.length - 1][0];
+              if (d === 0 || Math.abs(d) > 2 || (way && Math.sign(d) !== Math.sign(way))) { seq = []; way = 0; }
+              else way = d;
+            }
+            seq.push([value, length]);
+            if (seq.length >= 5 && seq.length > best.bands) best = { bands: seq.length, px: Math.min(...seq.map((r) => r[1])) };
+          };
+          for (let i = 1; i <= n; i++) if (i === n || get(i) !== get(start)) { close(i); start = i; }
+          return best;
+        };
+        const squeezed = join(tmpdir(), `review-check-band-${process.pid}.mp4`);
+        let worst = null;
+        for (let i = 0; i < 9; i++) {
+          const at = (duration * (i + 0.5)) / 9;
+          ff(["-y", "-ss", at.toFixed(2), "-i", video, "-frames:v", "1", "-an", "-c:v", "libx264", "-crf", "23", "-pix_fmt", "yuv420p", squeezed]);
+          const raw = spawnSync("ffmpeg", ["-v", "error", "-i", squeezed, "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "gray", "-"], { maxBuffer: 1 << 27 }).stdout;
+          if (!raw || raw.length < W * H) continue;
+          for (const f of [0.3, 0.5, 0.7]) {
+            const x = Math.floor(W * f);
+            const s = stripes((y) => raw[y * W + x], H);
+            if (s.bands && (!worst || s.bands > worst.bands)) worst = { ...s, at };
+          }
+          for (const f of [0.3, 0.4, 0.6, 0.8]) {
+            const row = Math.floor(H * f) * W;
+            const s = stripes((x) => raw[row + x], W);
+            if (s.bands && (!worst || s.bands > worst.bands)) worst = { ...s, at };
+          }
+        }
+        rmSync(squeezed, { force: true });
+        if (worst) note("P1", "picture", `stripes once the apps compress it: ${worst.bands} bands of ${worst.px} px or more in a gradient`, "lay <Grain /> (story/Grain.tsx) over the gradient, or use a solid fill", worst.at);
+      }
+
       // The first frame is the thumbnail.
       const stats = ff(["-i", video, "-vf", "signalstats,metadata=print:file=-", "-frames:v", "1", "-f", "null", "-"]);
       const yavg = Number(stats.match(/YAVG=([\d.]+)/)?.[1] ?? NaN);
