@@ -2,12 +2,15 @@
 // run as one command. Run from the Remotion project root:
 //
 //   node scripts/review-check.mjs [out/video-v2.mp4] [--platform reels]
+//     [--post tiktok,reels,reels-ad,shorts,whatsapp]
 //     [--story src/story/story.json] [--voice src/story/voice.json]
 //
 // Without a video it checks the script, the timings and the code; with one it
 // also checks the rendered file: an empty first frame, black or frozen
 // stretches, flashes, colour tags, silence, narration that isn't heard,
-// loudness and true peak, and that the length and size match. It prints notes in the review format, P0 first
+// loudness and true peak, and that the length and size match, and the limits of
+// where it will be posted (--post; by default the layout's apps: reels = TikTok,
+// Reels and Shorts, whatsapp = WhatsApp Status). It prints notes in the review format, P0 first
 // (`t=4.2s · where · problem → change`), writes out/review-check.md, and exits
 // with 1 when a P0 is open. A note is a question, not a rule: fix it, or keep
 // it on purpose and say why in REVIEW.md.
@@ -28,6 +31,7 @@ const flag = (name, fallback) => {
 const storyPath = flag("story", "src/story/story.json");
 const voicePath = flag("voice", "src/story/voice.json");
 let platform = flag("platform", null);
+const postFlag = flag("post", null);
 const video = argv.find((a) => !a.startsWith("--"));
 
 const notes = [];
@@ -51,6 +55,22 @@ try {
   platform ??= root.match(/platform:\s*"(\w+)"/)?.[1] ?? null;
 } catch {}
 const k = Math.min(width, height) / 1080;
+
+// Where the video will be posted, and each app's limits (2026): YouTube Help answer/10059070
+// (Shorts up to 3 minutes); Meta's Reels publishing API (up to 15 minutes, 300 MB, 23 to 60 fps,
+// 25 Mbps) and its Reels ads guide (keep a repurposed Reel under 90 s); TikTok's API (up to 10
+// minutes and 4 GB; the app posts 3 minutes for every account); WhatsApp Status, 60 s a status in
+// reports (WhatsApp has no page on it). `cover`: the app shows a cover picture on the profile.
+const DESTINATIONS = {
+  tiktok: { name: "TikTok", seconds: 600, limit: "10 minutes", mb: 4096, cover: true, soft: [180, "every account can post 3 minutes; longer needs 10-minute uploads, which not every account has"] },
+  reels: { name: "Instagram Reels", seconds: 900, limit: "15 minutes", mb: 300, fps: [23, 60], mbps: 25, cover: true },
+  "reels-ad": { name: "a Reels ad", seconds: 90, limit: "90 s for a Reel used as an ad (Meta's Reels ads guide)", mb: 300, fps: [23, 60], mbps: 25, cover: true },
+  shorts: { name: "YouTube Shorts", seconds: 180, limit: "3 minutes; a longer video posts as a normal video" },
+  whatsapp: { name: "WhatsApp Status", seconds: 60, limit: "60 s a status (reported; WhatsApp has no page on it), so the rest is cut off" },
+};
+const posts = postFlag !== null
+  ? postFlag.split(",").map((p) => p.trim().toLowerCase()).filter(Boolean)
+  : platform === "reels" ? ["tiktok", "reels", "shorts"] : platform === "whatsapp" ? ["whatsapp"] : [];
 const minText = Math.ceil(28 * k);
 const vertical = height / width > 1.5;
 
@@ -62,6 +82,7 @@ const BANNED = /\b(unlock|seamless(ly)?|supercharge[sd]?|game[- ]changer|revolut
 const words = (text) => (text ?? "").trim().split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w));
 const hasRtl = story?.scenes?.some((s) => RTL.test(s.text ?? "")) ?? false;
 
+for (const p of posts.filter((p) => !DESTINATIONS[p])) note("P1", "--post", `${p} is not a destination review-check knows (it knows ${Object.keys(DESTINATIONS).join(", ")})`, "use those names, or check that app's limits by hand");
 if (!story) note("P0", storyPath, "missing or not valid JSON", "write the script first");
 if (story && !voice) note("P0", voicePath, "missing", "run node scripts/make-voice.mjs (--draft for timings without a voice)");
 
@@ -218,7 +239,7 @@ if (video) {
   if (!existsSync(video)) {
     note("P0", video, "not found");
   } else {
-    const probe = run("ffprobe", ["-v", "error", "-show_entries", "format=duration:stream=codec_type,width,height,pix_fmt,color_range,color_space,r_frame_rate", "-of", "json", video]);
+    const probe = run("ffprobe", ["-v", "error", "-show_entries", "format=duration,size,bit_rate:stream=codec_type,width,height,pix_fmt,color_range,color_space,r_frame_rate,avg_frame_rate", "-of", "json", video]);
     if (probe === null) {
       note("P2", video, "ffprobe and ffmpeg aren't on PATH: the file checks were skipped", "install the full ffmpeg (toolbox.md, \"Verification tools\")");
     } else {
@@ -232,6 +253,24 @@ if (video) {
       if (voice && Math.abs(duration - voice.totalFrames / voice.fps) > 0.25) {
         note("P1", video, `${duration.toFixed(2)} s, but voice.json says ${(voice.totalFrames / voice.fps).toFixed(2)} s`, "render again after make-voice");
       }
+
+      // Where it will be posted: length, size, frame rate and bitrate, and the cover picture.
+      const rate = (r) => { const [a, b] = String(r ?? "0/1").split("/").map(Number); return a > 0 && b > 0 ? a / b : 0; };
+      const fpsNow = rate(v?.r_frame_rate), fpsAvg = rate(v?.avg_frame_rate);
+      const mb = Number(info.format?.size ?? 0) / 1024 / 1024, mbps = Number(info.format?.bit_rate ?? 0) / 1e6;
+      if (v && fpsNow && fpsAvg && Math.abs(fpsNow - fpsAvg) > 0.5) note("P1", video, `the frame rate varies (${fpsNow.toFixed(2)} and on average ${fpsAvg.toFixed(2)} fps): apps can drift the sound or refuse it`, "render it again at one frame rate");
+      for (const key of posts) {
+        const d = DESTINATIONS[key];
+        if (!d) continue;
+        if (duration > d.seconds + 0.5) note("P1", video, `${duration.toFixed(0)} s is too long for ${d.name}: it takes up to ${d.limit}`, `make a shorter cut (cut-from.mjs, "Coming back to a video")`);
+        else if (d.soft && duration > d.soft[0] + 0.5) note("P2", video, `${duration.toFixed(0)} s on ${d.name}: ${d.soft[1]}`, "check the account, or make a 3-minute cut");
+        if (d.mb && mb > d.mb) note("P1", video, `${mb.toFixed(0)} MB is over ${d.name}'s ${d.mb} MB`, "render it with a higher --crf, or shorter");
+        if (d.fps && fpsNow && (fpsNow < d.fps[0] - 0.01 || fpsNow > d.fps[1] + 0.01)) note("P1", video, `${fpsNow.toFixed(0)} fps: ${d.name} takes ${d.fps[0]} to ${d.fps[1]} fps`, "render at 30 fps");
+        if (d.mbps && mbps > d.mbps) note("P1", video, `${mbps.toFixed(1)} Mbps is over ${d.name}'s ${d.mbps} Mbps`, "render it with a higher --crf");
+      }
+      const coverFor = posts.filter((p) => DESTINATIONS[p]?.cover).map((p) => DESTINATIONS[p].name);
+      const coverFile = video.replace(/(-master)?\.mp4$/i, "-cover.png");
+      if (coverFor.length && !existsSync(coverFile)) note("P2", video, `${coverFor.join(" and ")} show a cover picture on the profile, and there is no ${coverFile}`, "a final render.mjs makes one (--cover <seconds> picks the frame); keep its words in the middle, where the profile grid crops it");
 
       // Colour tags. YouTube asks for BT.709. A file in full range, in BT.601 or
       // untagged has its colours shifted by players.
@@ -436,7 +475,7 @@ if (video) {
 const order = { P0: 0, P1: 1, P2: 2 };
 notes.sort((a, b) => order[a.level] - order[b.level]);
 const counts = ["P0", "P1", "P2"].map((l) => `${notes.filter((n) => n.level === l).length} ${l}`).join(", ");
-const header = `Review check${video ? ` of ${video}` : ""} (${width}x${height}${platform ? `, ${platform}` : ""}): ${counts}`;
+const header = `Review check${video ? ` of ${video}` : ""} (${width}x${height}${platform ? `, ${platform}` : ""}${posts.length ? `, for ${posts.join(", ")}` : ""}): ${counts}`;
 const facts = Object.keys(measured).length
   ? `Measured: ${[
       measured.duration !== undefined ? `${measured.duration.toFixed(2)} s` : null,

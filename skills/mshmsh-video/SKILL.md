@@ -49,8 +49,8 @@ Each of these replaces steps that used to be done by hand and went wrong in the 
 | `scripts/make-voice.mjs --draft` | Timings without a voice (estimated, silent), so the preview runs while the person picks a voice. Without `--draft` it speaks only the scenes whose words changed. The voice name picks the engine: Kokoro (`af_heart`), `supertonic:F2`, `pocket:alba` or `pocket:me.wav`, `gemini:Charon`, Edge (`ar-IQ-RanaNeural`), `f5:` for Sorani, and `"recorded"` for audio made elsewhere (the person's own recording, an ElevenLabs download), one file per scene in `out/voice-raw/`. |
 | `scripts/gemini-take.mjs [name]`, then `scripts/split-take.mjs <take>` | The whole video's voice as one take, cut per scene. gemini-take speaks a Gemini voice in one request: the free tier allows about ten speech requests a day for each model, and make-voice spends one a scene. A take made elsewhere (an ElevenLabs download, a recording read straight through) goes in `out/voice-takes/` as it is, MP3 included. split-take cuts it at its pauses into `out/voice-raw/<id>.wav` with a table of each scene's pace to check, taking the scenes from the list gemini-take saves beside a take, else from `story.json`; make-voice reads those files with `"voice": "recorded"`. `--only <id>` speaks one changed line again. |
 | `scripts/stills.mjs <id> review` | The review sheets, rendered in one browser (about 4 times faster than one browser per frame). |
-| `scripts/review-check.mjs [video]` | The measurable review checks in one pass: pacing, banned words, words stretched over a second, small type, flicker sources, missing files, unbuilt scenes, and on the render an empty first frame, scenes that are empty or leave small things floating in empty space, black or frozen stretches, silence, a narrator nobody hears, loudness and true peak. |
-| `scripts/render.mjs [--draft]` | Renders to the next free `out/<name>-vN.mp4` (never over a file a player holds open), masters a final render's sound into `-master.mp4` (the file to deliver), then runs review-check on it. `--draft` is half size and about 3 times faster, and isn't mastered. |
+| `scripts/review-check.mjs [video]` | The measurable review checks in one pass: pacing, banned words, words stretched over a second, small type, flicker sources, missing files, unbuilt scenes, and on the render an empty first frame, scenes that are empty or leave small things floating in empty space, black or frozen stretches, silence, a narrator nobody hears, loudness and true peak, and the limits of where it will be posted (`--post tiktok,reels,reels-ad,shorts,whatsapp`; by default the layout's apps): length, file size, frame rate, and a cover picture where the app shows one. |
+| `scripts/render.mjs [--draft]` | Renders to the next free `out/<name>-vN.mp4` (never over a file a player holds open), masters a final render's sound into `-master.mp4` (the file to deliver), then runs review-check on it. `--draft` is half size and about 3 times faster, and isn't mastered. A final render also writes `-cover.png`, the cover TikTok and Reels show (frame 0, or `--cover <seconds>`); `--post` goes on to review-check. |
 | `scripts/cut-from.mjs <first scene> src/<cut> [--to <id>]` | The same video starting later ("start at 0:20", "without the intro") or ending sooner, without speaking it again: a copy of the story folder with its own `story.json` and `voice.json` counted from 0; it prints the `Root.tsx` lines and the checks. A time that lands mid-sentence moves to the nearest scene start. `"captions": false` in a cut's `story.json` makes it a version without subtitles. |
 | `scripts/master-audio.mjs <video>` | Brings the mix to about -14 LUFS with the true peak under -1 dBTP, without re-encoding the picture. render.mjs runs it on every final render. |
 
@@ -62,7 +62,7 @@ If a script named here isn't in the skill folder, that copy of the skill is olde
 
 The person's answers decide what you build, so ask before doing anything else. Follow `references/brief.md`:
 
-1. **Round 1, the basics** (AskUserQuestion, up to 4 questions): style, where it will be posted (which sets the format), length, voice.
+1. **Round 1, the basics** (AskUserQuestion, up to 4 questions): style, where it will be posted (which sets the format, and the limits review-check measures: an ad and an organic post differ), length, voice.
 2. **Round 2, look and feel:** tone, what is on screen (photos and clips, screenshots in mockups, bold text and graphics, maps or diagrams), colours and brand, music.
 3. **Round 3, material and safety:** real names or not, screenshots with names or not, captions, the ending.
 4. **Free-text round, in chat:** the point in one sentence, the real moments and facts to include, the sincere line or the exact call to action, what to avoid or never show, who is who, references they like, where the files are, and (when it might matter) whether they want to edit the video themselves afterwards.
@@ -188,7 +188,7 @@ Use real music (music.md), at the mood the style calls for (styles.md), searched
 ### 9. Deliver
 
 Report back, from the short form of `REVIEW.md`:
-- the file path, length and size
+- the file path, length and size, and the cover picture for apps that show one
 - what changed, if this is an update
 - the creative calls you made, and the storylines you didn't build
 - what you measured, what you only looked at, and that you couldn't hear the audio

@@ -3,7 +3,8 @@
 // EPERM), then runs review-check.mjs on the result. Run from the project root:
 //
 //   node scripts/render.mjs [CompositionId] [--draft] [--name reel] [--no-check]
-//     [--no-master] [--print-command] [-- <extra remotion render flags>]
+//     [--no-master] [--cover <seconds>] [--post reels,tiktok] [--print-command]
+//     [-- <extra remotion render flags>]
 //
 // --draft renders at half size and lower quality, about 3 times faster: enough
 // to watch on a phone and send for comments while the person is still
@@ -16,6 +17,9 @@
 // true peak under -1 dBTP), and out/<name>-vN-master.mp4 is the file to deliver
 // and the one review-check reads. A draft isn't mastered; --no-master keeps the
 // render as it is, for a mix that is mastered elsewhere.
+// A final render also gets out/<name>-vN-cover.png, the cover picture TikTok and
+// Reels show on a profile: frame 0, or the frame at --cover <seconds>. --post
+// says where it will be posted, for review-check's limits (review-check.mjs).
 
 import { execFileSync, execSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, statSync } from "node:fs";
@@ -49,6 +53,9 @@ const takeFlag = (name) => {
   return value;
 };
 const name = takeFlag("name");
+const coverAt = Number(takeFlag("cover") ?? 0);
+const post = takeFlag("post");
+if (!(coverAt >= 0)) throw new Error("--cover takes the time of the cover frame in seconds, like --cover 2.5");
 const browserExecutable = pickBrowser(takeFlag("browser-executable"));
 const draft = argv.includes("--draft");
 const check = !argv.includes("--no-check");
@@ -113,8 +120,15 @@ if (!draft && !argv.includes("--no-master")) {
   if (master.status === 0 && existsSync(mastered)) deliver = mastered;
   else console.log(`\nThe sound was not mastered (see above), so ${output} is the file to check. Once that is fixed: node scripts/master-audio.mjs ${output}`);
 }
+if (!draft) {
+  // The cover picture, from the file to deliver, at full size.
+  const cover = output.replace(/\.mp4$/, "-cover.png");
+  const shot = spawnSync("ffmpeg", ["-v", "error", "-y", "-ss", String(coverAt), "-i", deliver, "-frames:v", "1", cover], { encoding: "utf8" });
+  if (shot.status === 0 && existsSync(cover)) console.log(`\nThe cover picture: ${cover} (the frame at ${coverAt} s; --cover <seconds> picks another)`);
+  else console.log(`\nNo cover picture was made (ffmpeg: ${(shot.stderr || shot.error?.message || "").trim().slice(0, 200)})`);
+}
 if (check) {
   console.log("");
-  spawnSync(process.execPath, [join(here, "review-check.mjs"), deliver], { stdio: "inherit" });
+  spawnSync(process.execPath, [join(here, "review-check.mjs"), deliver, ...(post ? ["--post", post] : [])], { stdio: "inherit" });
 }
 console.log(`\nThe file to deliver: ${deliver}`);

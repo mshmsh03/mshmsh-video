@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-20, each destination's limits, and a cover picture
+
+A video was checked against no app's limits: a 70 s video for WhatsApp Status, a 95 s Reel run as an ad or a 4-minute Short passed review and was then cut or refused by the app. Item 7 of the 2026 video research.
+
+- **`review-check.mjs --post tiktok,reels,reels-ad,shorts,whatsapp`** says where the video will be posted; without it, the layout's apps (reels: TikTok, Reels and Shorts; whatsapp: WhatsApp Status). On the render it checks each one's length (Shorts 3 minutes, a Reels ad 90 s, WhatsApp Status 60 s as reported, Reels 15 minutes and TikTok 10 through their APIs, with a note past TikTok's 3 minutes for every account), file size (Reels 300 MB, TikTok 4 GB), frame rate (Reels 23 to 60 fps) and bitrate (Reels 25 Mbps), and any frame rate that varies. Sources are in the script.
+- **`render.mjs`** writes `out/<name>-vN-cover.png` from a final render (frame 0, or `--cover <seconds>`), and passes `--post` on; review-check asks for the cover where the app shows one (TikTok, Reels).
+- SKILL.md: round 1 asks where it will be posted for the limits too (an ad and an organic post differ); the delivery names the cover. review.md: the delivery note says the limits passed.
+- Tests: `.github/tests/export.test.mjs`, 8 tests; the first 7 failed before the change. 9 wrong versions planted on purpose were each caught.
+
 ## 2026-12-19, Python found on a Windows PC that has only `py`
 
 On Windows the scripts ran `python`. Python from python.org or winget often answers only to the `py` launcher, and `python` is then the Microsoft Store's stand-in, which only opens the Store. So on such a PC, with faster-whisper installed, the doctor said it was missing and captions stayed timed from the pauses; Edge voices, Kokoro through Python and cut-outs failed the same way, until `PYTHON` was set by hand.
