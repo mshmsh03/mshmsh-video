@@ -20,6 +20,10 @@
 // render never needs the internet; it is turned on by itself when Google Fonts
 // can't be reached from this machine (--google-fonts keeps Google Fonts anyway).
 //
+// create-video makes a git repository (one commit) in what it scaffolds and
+// has no option to skip it, so setup removes it when it is exactly that, and
+// never touches a .git the folder had before. It says which in one line.
+//
 // --update brings an existing project's shared components and scripts up to
 // this skill's version. It never touches the per-video files (story.json,
 // scenes.tsx, theme.ts, Root.tsx, voice.json) and backs up every file it
@@ -31,7 +35,7 @@ import { createRequire } from "node:module";
 import { basename, dirname, extname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { writeSfx } from "./make-sfx.mjs";
-import { lacksSorani, missingChoices, monoFor, moveScaffoldIn, parseDesignText, scaffoldClash, subsetsFor, themeChoices } from "./setup-lib.mjs";
+import { lacksSorani, missingChoices, monoFor, moveScaffoldIn, parseDesignText, scaffoldClash, scaffoldGit, subsetsFor, themeChoices } from "./setup-lib.mjs";
 
 const SKILL = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const TEMPLATE = join(SKILL, "assets", "template", "src");
@@ -107,12 +111,18 @@ if (!existsSync(join(DIR, "package.json"))) {
   if (clash.length) throw new Error(`${DIR} already has ${clash.join(", ")} but no package.json: move those out or pick a new folder`);
   mkdirSync(dirname(DIR), { recursive: true });
   const temp = `${basename(DIR)}-scaffold-${STAMP}`;
+  // Asked before anything runs: the person's own repository, if the folder is one.
+  const projectHadGit = existsSync(join(DIR, ".git"));
   log(`Scaffolding a blank Remotion project in ${DIR}${existing.length ? ` (keeping ${existing.join(", ")})` : ""}`);
   npx(["create-video@latest", "--yes", "--blank", "--no-tailwind", temp], dirname(DIR));
   mkdirSync(DIR, { recursive: true });
+  // create-video has no option to skip `git init`: its repository is removed
+  // when it is exactly its own, and never merged into the person's .git.
+  const gitResult = scaffoldGit(join(dirname(DIR), temp), projectHadGit);
+  if (gitResult.note) log(gitResult.note);
   // Around what is already there: public/ with the person's photos is merged,
   // and a file of theirs is never replaced.
-  const stayed = moveScaffoldIn(join(dirname(DIR), temp), DIR);
+  const stayed = moveScaffoldIn(join(dirname(DIR), temp), DIR, gitResult.action === "skipped" ? [".git"] : []);
   rmSync(join(dirname(DIR), temp), { recursive: true, force: true });
   if (stayed.length) notes.push(`Kept your own ${stayed.join(", ")}: the blank project's file of the same name was left out.`);
   // create-video names the package after its folder.
