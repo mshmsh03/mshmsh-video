@@ -254,7 +254,7 @@ Start `npx remotion studio` as soon as the project runs and keep the preview ope
 
 ## No narration: the music is the clock
 
-With no voice, `make-voice.mjs` is skipped and nothing else sets the scene lengths, so the track does:
+With no voice, `make-voice.mjs` is skipped and nothing else sets the scene lengths, so the track does. When `design.md` or `brief.md` says there is no narrator (a `Narration: none` or `Voice: none` line, or "Voice and language: No narration"), `setup-project.mjs` writes `"voice": "none"` in `story.json` instead of the template's `af_heart`, and says so in a note; `make-voice.mjs` without `--draft` refuses a story with that value, and `doctor.mjs` shows it as no narrator.
 
 1. **Pick the music right after the script gate**, before building, not after (music.md).
 2. **Get its grid:** `hf beats public/bgm/track.mp3 --json` for the tempo and beat times, `hf audio ... --only sections` for where it is strongest (hyperframes.md). On calm music (piano, pads) `hf beats` can find no beat, or a false one: then cut on phrase changes. Listen once and count: the phrases in the track, or the seconds from one phrase start to the next (a piano line often repeats every 4.0 s). That length is the grid: step 4.

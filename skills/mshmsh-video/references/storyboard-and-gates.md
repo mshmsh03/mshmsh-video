@@ -98,7 +98,10 @@ Adjectives are where the default look lives. Given "premium, modern, clean", eve
 
 ## Banned by default
 
-Where a generated video lands when nothing else is decided. Each is banned unless the brand's own material or the person's reference uses it, and then only as they use it. Copy the ones that apply into the Never line of `design.md`:
+Where a generated video lands when nothing else is decided. Each is banned unless the brand's own material or the person's reference uses it, and then only as they use it. Copy the ones that apply into the Never line of `design.md`.
+
+**A ban is a default, and a brief that asks for the look in its own words wins.** "Old paper and ink" asks for cream paper and a serif, so a video for that brief uses them. Write it in `design.md` with the brief's words as the reason, and keep the rest of that bullet banned: `- Never: italic accent words, numbered labels, monospace caps labels, pills (the paper and the serif are the brief's own: "old paper and ink")`. A ban nobody asked to lift stays.
+
 
 - a black or dark navy void as the background, with small elements floating in its middle;
 - glow, bloom, neon, lens flares, glowing orbs and rings; floating particles as decoration;

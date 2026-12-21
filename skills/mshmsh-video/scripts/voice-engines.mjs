@@ -27,6 +27,8 @@ import { fileURLToPath } from "node:url";
 import { python } from "./python.mjs";
 
 export const engineOf = (voice = "") => {
+  // "none": a video with no narrator (setup writes it; make-timing.mjs times such a video).
+  if (voice === "none") return "none";
   if (/^pocket:/.test(voice)) return "pocket";
   if (/^supertonic:/.test(voice)) return "supertonic";
   if (/^gemini:/.test(voice)) return "gemini";
