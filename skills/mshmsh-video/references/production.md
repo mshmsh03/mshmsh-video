@@ -42,6 +42,13 @@ Google's font repository into `public/fonts/` and loads them with
 project. On an older project, `--update` replaces the shared components and
 scripts (with a backup) and leaves the per-video files alone.
 
+The project is not a git repository. create-video runs `git init` and one commit
+("Create new Remotion video") in what it scaffolds and has no option to skip it, so
+setup removes that `.git` before the move, but only when it is exactly that: one
+commit, that message, no remote. A folder that already was a repository keeps its own
+`.git` untouched. Setup says in one line which it did. A build session can't edit a
+folder that is its own repository without a worktree prompt nobody can answer.
+
 By hand, if the script isn't there: scaffold as in `remotion/setup-and-upkeep.md`
 (blank, no Tailwind), then:
 

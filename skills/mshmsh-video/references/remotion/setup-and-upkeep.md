@@ -19,6 +19,7 @@ For a mshmsh-video project, run `scripts/setup-project.mjs` (production.md, "Pro
   - **Empty folder** (or only operating-system clutter such as `.DS_Store` or `Thumbs.db`, which you may delete first): scaffold in place with `npx create-video@latest --yes --blank --no-tailwind .`
   - **Folder with real content:** scaffold into a new subfolder with `npx create-video@latest --yes --blank --no-tailwind <name>`, then `cd <name>`. `.env`, `.git` and similar hidden files are real content, not clutter.
   - **A project already exists** (`package.json` with `remotion`): don't scaffold; work in it.
+- `create-video` also runs `git init` and makes one commit ("Create new Remotion video") in a folder that is not inside a repository, and has no flag to skip it. `setup-project.mjs` removes that `.git` after scaffolding, only when it is exactly that one commit; by hand, delete it yourself if the person doesn't want a repository (check `git log` shows only that commit first).
 - `create-video` installs the dependencies itself. If it reports an error during that step, run `npm i` in the project.
 - `--blank` gives an empty composition and `--no-tailwind` leaves Tailwind out; `--yes` skips the questions.
 - Remotion's own order of work, which this skill already follows: open the Studio as soon as the project runs, before writing scenes; register compositions in the root; give each clip on a timeline its own JSX element so it can be edited on its own; make the markup editable in the Studio (production.md, "Text someone else will edit later").

@@ -1,7 +1,8 @@
 // The steps of setup-project.mjs that need no network and no project, kept
 // apart so .github/tests/ can run them. Not copied into a video project.
 
-import { existsSync, readdirSync, renameSync, statSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, readdirSync, renameSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 // design.md's "Palette:" and "Fonts:" lines (storyboard-and-gates.md, template).
@@ -82,12 +83,53 @@ export const SCAFFOLD = new Set(["package.json", "package-lock.json", "node_modu
 // The names already in the folder that stop the blank project from moving in.
 export const scaffoldClash = (names) => names.filter((name) => SCAFFOLD.has(name));
 
+// create-video runs `git init` and one commit in every folder that is not inside a repository, and has
+// no option to skip it (its --help and source, 4.0.550). That repository must not become the project's:
+// a build session cannot edit a folder that is its own repository, and the person never asked for git.
+export const SCAFFOLD_COMMIT = "Create new Remotion video";
+
+// True only for the repository create-video makes: a .git folder with one commit on all branches, the
+// scaffold's message, no remote (--all counts a stash too). Anything else is somebody's repository.
+export const isScaffoldRepo = (dir) => {
+  try {
+    if (!statSync(join(dir, ".git")).isDirectory()) return false;
+    const git = (...args) => execFileSync("git", args, { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    return git("rev-list", "--all", "--count") === "1" && git("log", "--all", "--format=%s") === SCAFFOLD_COMMIT && git("remote") === "";
+  } catch {
+    return false;
+  }
+};
+
+// What to do with the .git in the temporary scaffold, before the move. `projectHadGit` is whether the
+// project folder was already a repository before setup. Returns { action, note }:
+//   none     no .git there (create-video found a repository around the scaffold and made none)
+//   removed  it was exactly create-video's own: deleted
+//   skipped  not create-video's, and the project is a repository: it must not be merged into the
+//            person's .git, so the move leaves it out (moveScaffoldIn's `skip`)
+//   kept     not create-video's, the project is not a repository: moves in as it is
+export const scaffoldGit = (temp, projectHadGit) => {
+  if (!existsSync(join(temp, ".git"))) return { action: "none" };
+  if (isScaffoldRepo(temp)) {
+    rmSync(join(temp, ".git"), { recursive: true, force: true });
+    return {
+      action: "removed",
+      note: projectHadGit
+        ? `Removed the .git create-video made in the blank project (your own .git is untouched).`
+        : `Removed the .git create-video made in the blank project (one commit, "${SCAFFOLD_COMMIT}"): the project is not a git repository.`,
+    };
+  }
+  if (projectHadGit) return { action: "skipped", note: "Your own .git is untouched: the blank project's .git was not copied in." };
+  return { action: "kept", note: `Kept the .git that came with the blank project: it is not create-video's single "${SCAFFOLD_COMMIT}" commit.` };
+};
+
 // Moves the blank project from its temporary folder into the project folder,
 // around whatever is already there. A folder on both sides is merged; a file
 // on both sides stays the person's. Returns the files that stayed theirs.
-export const moveScaffoldIn = (from, to) => {
+// `skip` names top-level entries of the blank project to leave behind.
+export const moveScaffoldIn = (from, to, skip = []) => {
   const stayed = [];
   for (const name of readdirSync(from)) {
+    if (skip.includes(name)) continue;
     const source = join(from, name);
     const target = join(to, name);
     if (!existsSync(target)) renameSync(source, target);

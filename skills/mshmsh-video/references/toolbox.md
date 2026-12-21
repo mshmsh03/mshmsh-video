@@ -216,8 +216,8 @@ The HeyGen CLI is Linux and macOS only. On Windows, install it inside WSL and ru
 
 | Path | What it is |
 | --- | --- |
-| `scripts/setup-project.mjs` | The whole project in one command (Remotion, packages, template, scripts, size and platform, script font, brand kit, sound effects, draft timings); `--update` for an older project. Run with the skill's own copy. |
-| `scripts/setup-lib.mjs` | The steps of setup-project that need no internet (what may already be in the folder, which letters each font loads), kept apart for the repo's tests; copied into a project, because review-check and sync-story read it (design.md, which scene the music starts on) |
+| `scripts/setup-project.mjs` | The whole project in one command (Remotion, packages, template, scripts, size and platform, script font, brand kit, sound effects, draft timings); `--update` for an older project. Removes the `.git` create-video makes in the blank project (only when it is exactly its one commit; a folder that already was a repository keeps its own). Run with the skill's own copy. |
+| `scripts/setup-lib.mjs` | The steps of setup-project that need no internet (what may already be in the folder, which `.git` is create-video's own, which letters each font loads), kept apart for the repo's tests; copied into a project, because review-check and sync-story read it (design.md, which scene the music starts on) |
 | `scripts/doctor.mjs` | Machine and project check before a build: ffmpeg filters, voice engine, HeyGen, mixed Remotion versions, stale `voice.json`, missing files, HEVC/HDR phone clips |
 | `scripts/review-check.mjs` | The measurable review checks in one pass, on the script and code, and on a rendered file, including empty frames and small things floating in empty space (review.md). On a HyperFrames render it reads the size from the file and skips the story, voice and caption checks; `--post` knows youtube too |
 | `scripts/sync-story.mjs` | `STORYBOARD.md` → `story.json`, keeping each scene's settings; `--seconds` fills the storyboard's Seconds column |
