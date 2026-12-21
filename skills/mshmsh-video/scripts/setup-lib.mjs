@@ -199,6 +199,42 @@ export const musicStartScene = (start, ids) => {
 export const musicStartMissing = (start, id) =>
   `music.start "${start}" names no scene, so the music starts on the first scene, "${id}"`;
 
+// How voice.json stores a scene: `startSeconds` is where it begins, `durationInFrames` is its whole length,
+// and its last `overlap` frames are shared with the next scene's transition (make-voice.mjs, make-timing.mjs).
+// So the next scene starts durationInFrames - (the next scene's overlap) frames after this one, and that is
+// the time this scene is on screen as the viewer counts it. The first scene shares nothing with a scene
+// before it; a scene with no `overlap` field takes the file's transitionFrames; no transitionFrames is none.
+export const overlapFrames = (voice, i) => (i === 0 ? 0 : (voice.scenes[i].overlap ?? voice.transitionFrames ?? 0));
+
+// Frames scene i is on screen: its length less the frames the next scene takes over. These add up to the
+// video's totalFrames.
+export const onScreenFrames = (voice, i) =>
+  voice.scenes[i].durationInFrames - (voice.scenes[i + 1] ? overlapFrames(voice, i + 1) : 0);
+
+// The frames stills.mjs renders for `review`: [label, frame] pairs, `scenes` (every scene's start and
+// middle) and `seams` (2 frames before a transition, its middle, 2 frames after; a hard cut: the frame
+// before, the cut, 2 after). A later scene's start is 0.3 s after its incoming transition, once it has
+// settled. The first scene has no transition in, so its start is frame 0 itself: the cover frame the apps
+// show, which is the one review-check reads on the render.
+export const reviewFrames = (voice) => {
+  const scenes = [];
+  const seams = [];
+  voice.scenes.forEach((s, i) => {
+    const first = Math.round(s.startSeconds * voice.fps);
+    const t = overlapFrames(voice, i);
+    scenes.push([`start:${s.id}`, i === 0 ? 0 : first + t + Math.round(0.3 * voice.fps)]);
+    scenes.push([`mid:${s.id}`, first + Math.round(s.durationInFrames / 2)]);
+    if (i === 0) return;
+    const seam = `${voice.scenes[i - 1].id}>${s.id}`;
+    if (t === 0) {
+      seams.push([`${seam} before cut`, first - 1], [`${seam} after cut`, first], [`${seam} after cut +2`, first + 2]);
+    } else {
+      seams.push([`${seam} before`, first - 2], [`${seam} middle`, first + Math.floor(t / 2)], [`${seam} after`, first + t + 2]);
+    }
+  });
+  return { scenes, seams };
+};
+
 // Whether the video has no narrator. design.md's "Narration:" or "Voice:" line (or the brief's
 // "Voice and language:" line, brief.md in the references) says so with "none" or "no narration";
 // failing that, design.md says "no narration", "no voice" or "there is no voice" in its own words.
@@ -222,6 +258,37 @@ export const setupStory = (story, { script = "latin", narrated = true } = {}) =>
 
 export const NO_NARRATOR_NOTE =
   'The brief or design.md says there is no narrator, so story.json has "voice": "none" instead of the template\'s af_heart. Scene lengths come from the music: node scripts/make-timing.mjs (production.md, "No narration").';
+
+// What setup does about timings once story.json is in place, and what it says to do next.
+// A narrated video gets draft timings (make-voice --draft, silent), so the Studio opens before a
+// voice is picked. A video with no narrator has no voice to draft: its scene lengths come from the
+// music, so setup runs make-timing only when story.json already has a grid ("bpm" or "every") and a
+// whole number of "beats" on every scene (what make-timing needs), and otherwise runs nothing and
+// leaves the note. `steps` are the scripts to run, each as [script, ...args], from the project folder.
+export const setupTiming = (story, { narrated = true, fromBoard = false } = {}) => {
+  if (narrated) {
+    return {
+      steps: [["scripts/make-voice.mjs", "--draft"]],
+      next: fromBoard
+        ? "\nNext: npx remotion studio (the storyboard plays as an animatic), pick the voice by ear, then fill in src/story/scenes.tsx scene by scene."
+        : "\nNext: write src/story/story.json (or STORYBOARD.md, then node scripts/sync-story.mjs), node scripts/make-voice.mjs --draft, npx remotion studio, then fill in src/story/scenes.tsx.",
+    };
+  }
+  const list = story?.scenes;
+  const gridKnown = story?.bpm > 0 || story?.every > 0;
+  const beatsKnown = Array.isArray(list) && list.length > 0 && list.every((scene) => Number.isInteger(scene.beats) && scene.beats >= 1);
+  if (gridKnown && beatsKnown) {
+    return {
+      steps: [["scripts/make-timing.mjs"]],
+      next: "\nNext: pick the music (public/bgm) and run node scripts/make-timing.mjs again when its tempo is known, npx remotion studio, then fill in src/story/scenes.tsx.",
+    };
+  }
+  return {
+    steps: [],
+    note: 'No timings written: with no narrator the music sets the scene lengths. Pick the music, get its tempo (hf beats), put "bpm" (or "every", the seconds one phrase lasts) in story.json and a whole number of "beats" on every scene, then run node scripts/make-timing.mjs (production.md, "No narration").',
+    next: `\nNext: pick the music (public/bgm) and get its tempo, ${fromBoard ? 'put "bpm" and each scene\'s "beats" in story.json' : "write src/story/story.json with \"bpm\" and each scene's \"beats\" (or STORYBOARD.md, then node scripts/sync-story.mjs)"}, node scripts/make-timing.mjs, npx remotion studio, then fill in src/story/scenes.tsx.`,
+  };
+};
 
 // The weights of a Google font to load: the wanted ones it has, else its first two.
 export const pickWeights = (info, wanted) => {

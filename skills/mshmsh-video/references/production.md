@@ -35,7 +35,8 @@ writes `theme.ts` from `design.md`'s "Palette:" and "Fonts:" lines (then the
 brand kit, then the template's own look, with a note), patches
 `tsconfig.json`, makes the `public/` folders, downloads the sound effects,
 turns `STORYBOARD.md` into `story.json` with every scene a placeholder, and
-writes draft timings, so `npx remotion studio` plays the storyboard as an
+writes draft timings (for a video with no narrator, the music's timings, only when
+`story.json` has them: see "No narration"), so `npx remotion studio` plays the storyboard as an
 animatic straight away. `--local-fonts` downloads the fonts' files from
 Google's font repository into `public/fonts/` and loads them with
 `@remotion/fonts`, so renders never need the internet; setup does this by itself when it can't reach Google Fonts (`--google-fonts` keeps them online anyway). `node scripts/doctor.mjs` then checks the machine and the
@@ -78,7 +79,7 @@ Add `"resolveJsonModule": true` to tsconfig `compilerOptions` (and `"lib":
   defaultProps={{ platform: "reels" as const }} />
 ```
 
-Then `node scripts/make-voice.mjs --draft` for timings before the voice.
+Then `node scripts/make-voice.mjs --draft` for timings before the voice (no narrator: `node scripts/make-timing.mjs`, see "No narration").
 
 Download the sound effects you'll use into `public/sfx/` (`curl -sfo
 public/sfx/<name>.wav https://remotion.media/<name>.wav`). Good ones are
@@ -254,12 +255,12 @@ Start `npx remotion studio` as soon as the project runs and keep the preview ope
 
 ## No narration: the music is the clock
 
-With no voice, `make-voice.mjs` is skipped and nothing else sets the scene lengths, so the track does. When `design.md` or `brief.md` says there is no narrator (a `Narration: none` or `Voice: none` line, or "Voice and language: No narration"), `setup-project.mjs` writes `"voice": "none"` in `story.json` instead of the template's `af_heart`, and says so in a note; `make-voice.mjs` without `--draft` refuses a story with that value, and `doctor.mjs` shows it as no narrator.
+With no voice, `make-voice.mjs` is skipped and nothing else sets the scene lengths, so the track does. When `design.md` or `brief.md` says there is no narrator (a `Narration: none` or `Voice: none` line, or "Voice and language: No narration"), `setup-project.mjs` writes `"voice": "none"` in `story.json` instead of the template's `af_heart`, and says so in a note. For such a story `setup-project.mjs` does not run `make-voice.mjs` and writes no voice files (no silent `public/voice/*.wav`); it runs `make-timing.mjs` only when `story.json` already has `bpm` (or `every`) and `beats` on every scene (a storyboard with a `Beats` column gives them), and otherwise writes nothing and says what to do. Its "Next:" line names the music and `make-timing.mjs`, not a voice. `make-voice.mjs` without `--draft` refuses a story with that value, and `doctor.mjs` shows it as no narrator.
 
 1. **Pick the music right after the script gate**, before building, not after (music.md).
 2. **Get its grid:** `hf beats public/bgm/track.mp3 --json` for the tempo and beat times, `hf audio ... --only sections` for where it is strongest (hyperframes.md). On calm music (piano, pads) `hf beats` can find no beat, or a false one: then cut on phrase changes. Listen once and count: the phrases in the track, or the seconds from one phrase start to the next (a piano line often repeats every 4.0 s). That length is the grid: step 4.
 3. **Give every scene a whole number of beats** (a bar is 4) in `story.json`, with the track's `"bpm"` (or, for calm music, `"every"`: the seconds one phrase lasts, 4 beats), and each scene's on-screen words in `text`. If the storyboard table has a `Beats` column, `sync-story.mjs` fills `beats` from it and keeps them on every later sync. Land the payoff and the end card on strong beats. Trim the music so one of its beats falls on frame 0 (start the `<Audio>` at a beat time from `hf beats`).
-4. **Run `node scripts/make-timing.mjs`.** It writes `src/story/voice.json`, the file the template, `stills.mjs` and `review-check.mjs` (and so `render.mjs`) already read, with every scene starting exactly on its beat (computed from the beat's index, so nothing drifts), and flags any scene too short to read its `text` (0.5 s + 0.3 s a word). Nothing else to wire. `--every 4` (or `"every": 4` in `story.json`) gives the grid from a phrase length when `hf beats` found none: 4.0 s is the same frames as 60 BPM, and `--every` wins over a `bpm` in the story. It won't overwrite a `voice.json` that holds a real voice (`--out <file>` writes elsewhere). `stills.mjs <id> review` works as usual; `check-audio.mjs` without a voice file still reports the peak, clipped samples and any `--at` windows, and `hf audio out/<file>.mp4 --only loudness --json` gives the loudness (about -14 LUFS for music alone). Re-run it when the real track's tempo is known.
+4. **Run `node scripts/make-timing.mjs`.** It writes `src/story/voice.json`, the file the template, `stills.mjs` and `review-check.mjs` (and so `render.mjs`) already read, with every scene starting exactly on its beat (computed from the beat's index, so nothing drifts), and flags any scene too short to read its `text` (0.5 s + 0.3 s a word). Nothing else to wire. `--every 4` (or `"every": 4` in `story.json`) gives the grid from a phrase length when `hf beats` found none: 4.0 s is the same frames as 60 BPM, and `--every` wins over a `bpm` in the story. It won't overwrite a `voice.json` that holds a real voice (`--out <file>` writes elsewhere; `--story <file>` reads a story from any folder, which is how a HyperFrames video uses it: hyperframes.md). `stills.mjs <id> review` works as usual; `check-audio.mjs` without a voice file still reports the peak, clipped samples and any `--at` windows, and `hf audio out/<file>.mp4 --only loudness --json` gives the loudness (about -14 LUFS for music alone). Re-run it when the real track's tempo is known.
 5. **Large titles carry the words**, each held long enough to read, with the screen never depending on sound (story-and-comedy.md, "Words on screen and in the voice").
 
 ## Text someone else will edit later
@@ -320,7 +321,7 @@ You can't hear the video, so measure it and look at frames:
 
    `start:<scene>` (just after its transition) and `mid:<scene>` work as specs
    too. `node scripts/stills.mjs StoryVideo review` renders every scene's
-   start and middle and every seam, and tiles them into
+   start (the first scene's at frame 0, the cover frame) and middle and every seam, and tiles them into
    `out/stills/review/scenes.png`, `seams.png` and `phone.png` (360 px wide);
    that is the input to the review pass (review.md). It bundles once and renders
    every frame in one browser, three at a time (32 frames in 19 s in a 2-core
