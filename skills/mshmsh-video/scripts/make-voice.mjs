@@ -75,6 +75,9 @@ try {
 } catch {}
 // Edge voice names look like "ar-IQ-RanaNeural"; Kokoro's like "af_heart".
 const ENGINE = engineOf(story.voice);
+if (ENGINE === "none" && !DRAFT) {
+  throw new Error(`${STORY} says "voice": "none" (no narrator): there is nothing to speak. Run node scripts/make-timing.mjs for the scene lengths (production.md, "No narration"), or set a voice to narrate.`);
+}
 const EDGE = ENGINE === "edge";
 // Sorani voices ("f5:studio-male") are spoken beforehand by tts/speak_story.py
 // (from the skill's scripts/sorani/) into out/voice-raw/<id>.flac. "recorded"

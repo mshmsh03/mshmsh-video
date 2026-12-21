@@ -98,7 +98,10 @@ Adjectives are where the default look lives. Given "premium, modern, clean", eve
 
 ## Banned by default
 
-Where a generated video lands when nothing else is decided. Each is banned unless the brand's own material or the person's reference uses it, and then only as they use it. Copy the ones that apply into the Never line of `design.md`:
+Where a generated video lands when nothing else is decided. Each is banned unless the brand's own material or the person's reference uses it, and then only as they use it. Copy the ones that apply into the Never line of `design.md`.
+
+**A ban is a default, and a brief that asks for the look in its own words wins.** "Old paper and ink" asks for cream paper and a serif, so a video for that brief uses them. Write it in `design.md` with the brief's words as the reason, and keep the rest of that bullet banned: `- Never: italic accent words, numbered labels, monospace caps labels, pills (the paper and the serif are the brief's own: "old paper and ink")`. A ban nobody asked to lift stays.
+
 
 - a black or dark navy void as the background, with small elements floating in its middle;
 - glow, bloom, neon, lens flares, glowing orbs and rings; floating particles as decoration;
@@ -122,7 +125,7 @@ One row per scene, written before any scene component:
 | 1 | freeze | "Yep. That's me." | Their clip freezes, white flash, sticker | record scratch | "me" | 3.2 |
 ```
 
-Fill "Seconds" only after the voice step, with `sync-story.mjs --seconds`; never guess it. `sync-story.mjs` turns the approved table into `story.json` (the "Line" column becomes the captions, "On screen" the placeholder's `board`), so the words live in one place: change them here, then sync. Mark scenes that need a file the person hasn't sent yet ("needs: logo.svg"). Use the storyboard to spot problems early: a scene with two ideas, a scene with no visual, two gags in a row, a hook that takes more than three seconds.
+Fill "Seconds" only after the voice step, with `sync-story.mjs --seconds`; never guess it. `sync-story.mjs` turns the approved table into `story.json` (the "Line" column becomes the captions, "On screen" the placeholder's `board`), so the words live in one place: change them here, then sync. Settings in `story.json` that the table doesn't own (`say`, `hold`, `enter`, `silence`, `beats`) stay on their scene. A video with no narration adds a `Beats` column, the whole number of beats each scene lasts (make-timing.mjs turns it into frames); a blank cell keeps the number already in `story.json`. Mark scenes that need a file the person hasn't sent yet ("needs: logo.svg"). Use the storyboard to spot problems early: a scene with two ideas, a scene with no visual, two gags in a row, a hook that takes more than three seconds.
 
 ## Approval gates
 

@@ -10,6 +10,8 @@
 //   node scripts/free-sfx.mjs preview [tags]      one file, each sound twice with a gap
 //   node scripts/free-sfx.mjs get confirm,pop     saves public/sfx/confirm.wav, public/sfx/pop.wav
 //   node scripts/free-sfx.mjs get confirm --as ding    under another name (what <Sfx> plays)
+//   node scripts/free-sfx.mjs get confirm --out assets/sfx    in that folder instead of public/sfx
+//                                                  (a HyperFrames project keeps its media in assets/)
 //
 // Saved files are 48 kHz mono, peaking at -3 dBFS, so <Sfx>'s default volume
 // of 0.5 sits under the voice. The names come from Kenney's own; judge them by ear.
@@ -50,13 +52,18 @@ if (command === "get") {
   if (ids.length === 0) throw new Error(`Which sounds? ${SOUNDS.map((s) => s.id).join(", ")}`);
   const as = option("as");
   if (as && ids.length > 1) throw new Error("--as names one sound at a time");
-  mkdirSync(join("public", "sfx"), { recursive: true });
+  const folder = option("out");
+  if (folder === undefined && args.includes("--out")) throw new Error("--out needs a folder: get click --out assets/sfx");
+  const unknown = ids.filter((id) => !SOUNDS.some((s) => s.id === id));
+  if (unknown.length) throw new Error(`No sound "${unknown[0]}". The sounds: ${SOUNDS.map((s) => s.id).join(", ")}`);
+  const dir = folder ?? join("public", "sfx");
+  mkdirSync(dir, { recursive: true });
   for (const id of ids) {
     const sound = SOUNDS.find((s) => s.id === id);
-    if (!sound) throw new Error(`No sound "${id}". The sounds: ${SOUNDS.map((s) => s.id).join(", ")}`);
-    const out = join("public", "sfx", `${as ?? id}.wav`);
+    const out = join(dir, `${as ?? id}.wav`);
     writeWav(out, level(decode(fetchAsset(sound.name, CACHE), RATE)), RATE);
-    console.log(`${out}: ${sound.use}. <Sfx src="sfx/${as ?? id}.wav" at={frame} />`);
+    // <Sfx> is Remotion's: it plays from public/, so the line names it only for the default folder.
+    console.log(`${out}: ${sound.use}.${folder === undefined ? ` <Sfx src="sfx/${as ?? id}.wav" at={frame} />` : ""}`);
   }
   console.log("Kenney.nl, CC0: no credit needed.");
 } else if (command === "preview") {

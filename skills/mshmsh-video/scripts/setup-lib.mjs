@@ -1,7 +1,8 @@
 // The steps of setup-project.mjs that need no network and no project, kept
 // apart so .github/tests/ can run them. Not copied into a video project.
 
-import { existsSync, readdirSync, renameSync, statSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, readdirSync, renameSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 // design.md's "Palette:" and "Fonts:" lines (storyboard-and-gates.md, template).
@@ -82,12 +83,53 @@ export const SCAFFOLD = new Set(["package.json", "package-lock.json", "node_modu
 // The names already in the folder that stop the blank project from moving in.
 export const scaffoldClash = (names) => names.filter((name) => SCAFFOLD.has(name));
 
+// create-video runs `git init` and one commit in every folder that is not inside a repository, and has
+// no option to skip it (its --help and source, 4.0.550). That repository must not become the project's:
+// a build session cannot edit a folder that is its own repository, and the person never asked for git.
+export const SCAFFOLD_COMMIT = "Create new Remotion video";
+
+// True only for the repository create-video makes: a .git folder with one commit on all branches, the
+// scaffold's message, no remote (--all counts a stash too). Anything else is somebody's repository.
+export const isScaffoldRepo = (dir) => {
+  try {
+    if (!statSync(join(dir, ".git")).isDirectory()) return false;
+    const git = (...args) => execFileSync("git", args, { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    return git("rev-list", "--all", "--count") === "1" && git("log", "--all", "--format=%s") === SCAFFOLD_COMMIT && git("remote") === "";
+  } catch {
+    return false;
+  }
+};
+
+// What to do with the .git in the temporary scaffold, before the move. `projectHadGit` is whether the
+// project folder was already a repository before setup. Returns { action, note }:
+//   none     no .git there (create-video found a repository around the scaffold and made none)
+//   removed  it was exactly create-video's own: deleted
+//   skipped  not create-video's, and the project is a repository: it must not be merged into the
+//            person's .git, so the move leaves it out (moveScaffoldIn's `skip`)
+//   kept     not create-video's, the project is not a repository: moves in as it is
+export const scaffoldGit = (temp, projectHadGit) => {
+  if (!existsSync(join(temp, ".git"))) return { action: "none" };
+  if (isScaffoldRepo(temp)) {
+    rmSync(join(temp, ".git"), { recursive: true, force: true });
+    return {
+      action: "removed",
+      note: projectHadGit
+        ? `Removed the .git create-video made in the blank project (your own .git is untouched).`
+        : `Removed the .git create-video made in the blank project (one commit, "${SCAFFOLD_COMMIT}"): the project is not a git repository.`,
+    };
+  }
+  if (projectHadGit) return { action: "skipped", note: "Your own .git is untouched: the blank project's .git was not copied in." };
+  return { action: "kept", note: `Kept the .git that came with the blank project: it is not create-video's single "${SCAFFOLD_COMMIT}" commit.` };
+};
+
 // Moves the blank project from its temporary folder into the project folder,
 // around whatever is already there. A folder on both sides is merged; a file
 // on both sides stays the person's. Returns the files that stayed theirs.
-export const moveScaffoldIn = (from, to) => {
+// `skip` names top-level entries of the blank project to leave behind.
+export const moveScaffoldIn = (from, to, skip = []) => {
   const stayed = [];
   for (const name of readdirSync(from)) {
+    if (skip.includes(name)) continue;
     const source = join(from, name);
     const target = join(to, name);
     if (!existsSync(target)) renameSync(source, target);
@@ -156,3 +198,103 @@ export const musicStartScene = (start, ids) => {
 // The one line both scripts print for a start that names no scene.
 export const musicStartMissing = (start, id) =>
   `music.start "${start}" names no scene, so the music starts on the first scene, "${id}"`;
+
+// Whether the video has no narrator. design.md's "Narration:" or "Voice:" line (or the brief's
+// "Voice and language:" line, brief.md in the references) says so with "none" or "no narration";
+// failing that, design.md says "no narration", "no voice" or "there is no voice" in its own words.
+// The first of the texts with such a line decides; a narrated brief that only lists "No narration"
+// among its options has no such line, so it stays narrated.
+export const noNarrator = (...texts) => {
+  for (const text of texts) {
+    const line = text?.match(/^\s*-?\s*(?:Narration|Narrator|Voice(?: and language)?)\s*:(.*)$/im)?.[1];
+    if (line !== undefined) return /^\s*(none|no|off|without|silent)\b/i.test(line);
+  }
+  return /\b(?:there is no|has no|no|without)\s+(?:narrat(?:ion|or)|voice(?:[- ]?over)?)\b(?!\s+clon)/i.test(texts[0] ?? "");
+};
+
+// story.json as setup writes it: the template's, with right-to-left for a script that needs it and,
+// for a video with no narrator, "voice": "none" in place of the template's narrator (af_heart).
+export const setupStory = (story, { script = "latin", narrated = true } = {}) => ({
+  ...story,
+  ...(script !== "latin" ? { direction: "rtl" } : {}),
+  ...(narrated ? {} : { voice: "none" }),
+});
+
+export const NO_NARRATOR_NOTE =
+  'The brief or design.md says there is no narrator, so story.json has "voice": "none" instead of the template\'s af_heart. Scene lengths come from the music: node scripts/make-timing.mjs (production.md, "No narration").';
+
+// The weights of a Google font to load: the wanted ones it has, else its first two.
+export const pickWeights = (info, wanted) => {
+  const available = Object.keys(info?.fonts?.normal ?? {});
+  const picked = wanted.filter((w) => available.includes(w));
+  return picked.length ? picked : available.slice(0, 2);
+};
+
+// The theme's font roles grouped by family: heading, body, mono and script often name one font,
+// and that font is loaded once, with every weight its roles want.
+export const uniqueFamilies = (roles) => {
+  const groups = [];
+  for (const role of roles) {
+    const group = groups.find((g) => g.name === role.name);
+    if (!group) groups.push({ name: role.name, roles: [role], weights: [...role.weights], fallback: role.fallback });
+    else {
+      group.roles.push(role);
+      for (const w of role.weights) if (!group.weights.includes(w)) group.weights.push(w);
+      group.fallback ??= role.fallback;
+    }
+  }
+  for (const group of groups) group.weights.sort((a, b) => Number(a) - Number(b));
+  return groups;
+};
+
+// The lines of theme.ts that load the fonts: one import and one load per family, however many
+// roles share it. `family[role]` is how the theme names the font for that role. The lookups come in
+// as arguments (they need the network and the project's packages): googleFont(name) gives
+// { id, info } or null; fontFiles(name) (only with `local`) gives the saved files or null.
+export const buildFontLoads = async (roles, { local = false, script = "latin", scriptName, googleFont, fontFiles }) => {
+  const imports = new Set();
+  const loads = [];
+  const family = {};
+  const ownArabic = [];
+  const notes = [];
+  for (const group of uniqueFamilies(roles)) {
+    const first = group.roles[0];
+    let done = false;
+    if (local) {
+      const files = await fontFiles(group.name);
+      if (files) {
+        imports.add('import { loadFont } from "@remotion/fonts";');
+        imports.add('import { staticFile } from "remotion";');
+        for (const f of files) loads.push(`loadFont({ family: "${group.name}", url: staticFile("${f.file}"), weight: "${f.weight}" });`);
+        for (const role of group.roles) family[role.key] = `'${group.name}'`;
+        done = true;
+      } else notes.push(`Couldn't download "${group.name}" from Google's font repository: loading it from Google Fonts instead.`);
+    }
+    if (done) continue;
+    let g = googleFont(group.name);
+    if (!g && group.fallback) {
+      notes.push(`Font "${group.name}" isn't on Google Fonts: using ${group.fallback}. Load its files with @remotion/fonts in theme.ts.`);
+      g = googleFont(group.fallback);
+    }
+    if (!g) {
+      notes.push(`Font "${group.name}" isn't on Google Fonts${group.roles.some((r) => r.key === "script") ? ": add one with ڕ ڵ ە ۆ ێ for Kurdish (production.md)" : ""}.`);
+      continue;
+    }
+    const cap = first.key[0].toUpperCase() + first.key.slice(1);
+    imports.add(`import { loadFont as load${cap} } from "@remotion/google-fonts/${g.id}";`);
+    const subsets = [];
+    for (const role of group.roles) {
+      const own = subsetsFor(role, g, script);
+      for (const s of own) if (!subsets.includes(s)) subsets.push(s);
+      if (role.key === "script") continue;
+      if (own.includes("arabic")) ownArabic.push(role.key);
+      if (script === "sorani" && lacksSorani(g)) {
+        notes.push(`"${group.name}" isn't on the checked list of fonts with every Sorani letter (production.md), so Kurdish words in ${role.key}Font come from ${scriptName}. For Kurdish in its own font, name one from that list in design.md.`);
+      }
+    }
+    const subsetArg = subsets.length ? `, subsets: [${subsets.map((s) => `"${s}"`).join(", ")}]` : "";
+    loads.push(`const { fontFamily: ${first.key}Family } = load${cap}("normal", { weights: [${pickWeights(g.info, group.weights).map((w) => `"${w}"`).join(", ")}]${subsetArg} });`);
+    for (const role of group.roles) family[role.key] = `\${${first.key}Family}`;
+  }
+  return { imports, loads, family, ownArabic, notes };
+};

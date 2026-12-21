@@ -20,6 +20,10 @@
 // render never needs the internet; it is turned on by itself when Google Fonts
 // can't be reached from this machine (--google-fonts keeps Google Fonts anyway).
 //
+// create-video makes a git repository (one commit) in what it scaffolds and
+// has no option to skip it, so setup removes it when it is exactly that, and
+// never touches a .git the folder had before. It says which in one line.
+//
 // --update brings an existing project's shared components and scripts up to
 // this skill's version. It never touches the per-video files (story.json,
 // scenes.tsx, theme.ts, Root.tsx, voice.json) and backs up every file it
@@ -31,7 +35,7 @@ import { createRequire } from "node:module";
 import { basename, dirname, extname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { writeSfx } from "./make-sfx.mjs";
-import { lacksSorani, missingChoices, monoFor, moveScaffoldIn, parseDesignText, scaffoldClash, subsetsFor, themeChoices } from "./setup-lib.mjs";
+import { buildFontLoads, missingChoices, monoFor, moveScaffoldIn, NO_NARRATOR_NOTE, noNarrator, parseDesignText, scaffoldClash, scaffoldGit, setupStory, themeChoices } from "./setup-lib.mjs";
 
 const SKILL = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const TEMPLATE = join(SKILL, "assets", "template", "src");
@@ -69,6 +73,9 @@ const npm = (args, cwd) =>
     : execFileSync("npm", args, { cwd, stdio: "inherit" });
 const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
 const parseDesign = (path) => (existsSync(path) ? parseDesignText(readFileSync(path, "utf8")) : null);
+const textOf = (name) => (existsSync(join(DIR, name)) ? readFileSync(join(DIR, name), "utf8") : "");
+// No narrator, by design.md or the brief: story.json then gets no narrator's voice (setup-lib.mjs, noNarrator).
+const NO_NARRATOR = noNarrator(textOf("design.md"), textOf("brief.md"));
 
 // 0. The look is chosen before anything is installed. A new project needs its
 // fonts named in design.md or the brand kit; the template's own look comes
@@ -107,12 +114,18 @@ if (!existsSync(join(DIR, "package.json"))) {
   if (clash.length) throw new Error(`${DIR} already has ${clash.join(", ")} but no package.json: move those out or pick a new folder`);
   mkdirSync(dirname(DIR), { recursive: true });
   const temp = `${basename(DIR)}-scaffold-${STAMP}`;
+  // Asked before anything runs: the person's own repository, if the folder is one.
+  const projectHadGit = existsSync(join(DIR, ".git"));
   log(`Scaffolding a blank Remotion project in ${DIR}${existing.length ? ` (keeping ${existing.join(", ")})` : ""}`);
   npx(["create-video@latest", "--yes", "--blank", "--no-tailwind", temp], dirname(DIR));
   mkdirSync(DIR, { recursive: true });
+  // create-video has no option to skip `git init`: its repository is removed
+  // when it is exactly its own, and never merged into the person's .git.
+  const gitResult = scaffoldGit(join(dirname(DIR), temp), projectHadGit);
+  if (gitResult.note) log(gitResult.note);
   // Around what is already there: public/ with the person's photos is merged,
   // and a file of theirs is never replaced.
-  const stayed = moveScaffoldIn(join(dirname(DIR), temp), DIR);
+  const stayed = moveScaffoldIn(join(dirname(DIR), temp), DIR, gitResult.action === "skipped" ? [".git"] : []);
   rmSync(join(dirname(DIR), temp), { recursive: true, force: true });
   if (stayed.length) notes.push(`Kept your own ${stayed.join(", ")}: the blank project's file of the same name was left out.`);
   // create-video names the package after its folder.
@@ -183,9 +196,9 @@ for (const from of files(TEMPLATE)) {
       .replace(/height=\{\d+\}/, `height={${HEIGHT}}`)
       .replace(/platform: "\w+"/, `platform: "${PLATFORM}"`);
     writeFileSync(to, root);
-  } else if (rel === "story/story.json" && SCRIPT !== "latin") {
-    const story = readJson(from);
-    writeFileSync(to, `${JSON.stringify({ ...story, direction: "rtl" }, null, 2)}\n`);
+  } else if (rel === "story/story.json" && (SCRIPT !== "latin" || NO_NARRATOR)) {
+    writeFileSync(to, `${JSON.stringify(setupStory(readJson(from), { script: SCRIPT, narrated: !NO_NARRATOR }), null, 2)}\n`);
+    if (NO_NARRATOR) notes.push(NO_NARRATOR_NOTE);
   } else if (rel === "theme.ts") {
     continue; // written below
   } else {
@@ -211,11 +224,6 @@ const googleFont = (name) => {
   } catch {
     return null;
   }
-};
-const pickWeights = (info, wanted) => {
-  const available = Object.keys(info?.fonts?.normal ?? {});
-  const picked = wanted.filter((w) => available.includes(w));
-  return picked.length ? picked : available.slice(0, 2);
 };
 
 const mix = (a, b, t) => {
@@ -296,45 +304,10 @@ if (!existsSync(themePath)) {
     ...(fonts.body && fonts.body !== fonts.heading ? [{ key: "body", name: fonts.body, weights: ["400", "500"], subset: "latin" }] : []),
     ...(scriptName ? [{ key: "script", name: scriptName, weights: ["500", "700"], subset: "arabic" }] : []),
   ];
-  const imports = new Set();
-  const loads = [];
-  const family = {};
-  const ownArabic = [];
-  for (const role of roles) {
-    let done = false;
-    if (LOCAL_FONTS) {
-      const files = await fontFiles(role.name);
-      if (files) {
-        imports.add('import { loadFont } from "@remotion/fonts";');
-        imports.add('import { staticFile } from "remotion";');
-        for (const f of files) loads.push(`loadFont({ family: "${role.name}", url: staticFile("${f.file}"), weight: "${f.weight}" });`);
-        family[role.key] = `'${role.name}'`;
-        done = true;
-      } else notes.push(`Couldn't download "${role.name}" from Google's font repository: loading it from Google Fonts instead.`);
-    }
-    if (!done) {
-      let g = googleFont(role.name);
-      if (!g && role.fallback) {
-        notes.push(`Font "${role.name}" isn't on Google Fonts: using ${role.fallback}. Load its files with @remotion/fonts in theme.ts.`);
-        g = googleFont(role.fallback);
-      }
-      if (!g) {
-        notes.push(`Font "${role.name}" isn't on Google Fonts${role.key === "script" ? ": add one with ڕ ڵ ە ۆ ێ for Kurdish (production.md)" : ""}.`);
-        continue;
-      }
-      const cap = role.key[0].toUpperCase() + role.key.slice(1);
-      imports.add(`import { loadFont as load${cap} } from "@remotion/google-fonts/${g.id}";`);
-      const subsets = subsetsFor(role, g, videoScript);
-      if (role.key !== "script" && subsets.includes("arabic")) ownArabic.push(role.key);
-      if (role.key !== "script" && videoScript === "sorani" && lacksSorani(g)) {
-        notes.push(`"${role.name}" isn't on the checked list of fonts with every Sorani letter (production.md), so Kurdish words in ${role.key}Font come from ${scriptName}. For Kurdish in its own font, name one from that list in design.md.`);
-      }
-      const subset = subsets.length ? `, subsets: [${subsets.map((s) => `"${s}"`).join(", ")}]` : "";
-      loads.push(`const { fontFamily: ${role.key}Family } = load${cap}("normal", { weights: [${pickWeights(g.info, role.weights).map((w) => `"${w}"`).join(", ")}]${subset} });`);
-      family[role.key] = `\${${role.key}Family}`;
-    }
-  }
-  const stack = (main, generic) => "`" + [family[main], family.script, generic].filter(Boolean).join(", ") + "`";
+  // Each font family is loaded once, however many roles share it (setup-lib.mjs, buildFontLoads).
+  const { imports, loads, family, ownArabic, notes: fontNotes } = await buildFontLoads(roles, { local: LOCAL_FONTS, script: videoScript, scriptName, googleFont, fontFiles });
+  notes.push(...fontNotes);
+  const stack = (main, generic) => "`" + [...new Set([family[main], family.script, generic].filter(Boolean))].join(", ") + "`";
   const source = design ? "design.md" : brand ? (brand.name ?? "brand.json") : "the template";
   const lines = [
     `// The look for this video, from ${source}${LOCAL_FONTS ? ", with the font files in public/fonts so renders work offline" : ""}.`,
