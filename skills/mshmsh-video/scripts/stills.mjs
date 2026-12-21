@@ -16,11 +16,14 @@
 //   node scripts/stills.mjs <CompositionId> review [--full]
 //
 // renders the review set to out/stills/review/: every scene's start and
-// middle, and every seam (2 frames before the transition, its middle, 2 frames
-// after; a hard cut: the frames either side). With ffmpeg on PATH it also tiles
+// middle (the first scene's start is frame 0, the cover frame the apps show;
+// the others start 0.3 s after their transition), and every seam (2 frames
+// before the transition, its middle, 2 frames after; a hard cut: the frames
+// either side). With ffmpeg on PATH it also tiles
 // them into scenes.png, seams.png and phone.png (the middles at 360 px wide,
 // the size a phone shows them). Review frames render at half size, enough for
-// the sheets; --full renders them at full size.
+// the sheets; --full renders them at full size. --list prints the frames
+// (label and frame number, one a line) and renders nothing.
 //
 // --browser-executable <path> (or REMOTION_BROWSER_EXECUTABLE) uses a Chrome
 // already on the machine; so does a machine where Remotion can't download its
@@ -31,6 +34,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { cpus } from "node:os";
 import { dirname, resolve } from "node:path";
 import { pickBrowser } from "./find-browser.mjs";
+import { overlapFrames, reviewFrames } from "./setup-lib.mjs";
 
 // npx is a .cmd on Windows, which Node only runs through a shell: pass one
 // quoted command string there instead of an argument list.
@@ -48,9 +52,12 @@ const takeFlag = (name) => {
   return value;
 };
 const voicePath = takeFlag("voice") ?? "src/story/voice.json";
-const browserExecutable = pickBrowser(takeFlag("browser-executable"));
+const browserFlag = takeFlag("browser-executable");
 const full = argv.includes("--full");
-const [composition, ...specs] = argv.filter((a) => a !== "--full");
+const listOnly = argv.includes("--list");
+// --list renders nothing, so it looks for no browser.
+const browserExecutable = listOnly ? undefined : pickBrowser(browserFlag);
+const [composition, ...specs] = argv.filter((a) => a !== "--full" && a !== "--list");
 if (!composition || specs.length === 0) {
   throw new Error("Usage: stills.mjs <CompositionId> <frame|start:scene|mid:scene|end:scene|word@scene+sec|review> ...");
 }
@@ -66,7 +73,7 @@ const scene = (id) => {
 };
 const firstFrame = (s) => Math.round(s.startSeconds * voice.fps);
 // Frames a scene shares with the one before it (0 for the first and for cuts).
-const overlapOf = (s) => (voice.scenes[0] === s ? 0 : (s.overlap ?? voice.transitionFrames));
+const overlapOf = (s) => overlapFrames(voice, voice.scenes.indexOf(s));
 const nextOf = (s) => voice.scenes[voice.scenes.indexOf(s) + 1];
 
 const toFrame = (spec) => {
@@ -104,29 +111,17 @@ if (specs[0] !== "review") {
   }
 } else {
   if (!voice) throw new Error(`review needs the scene timings in ${voicePath}`);
-  rmSync(dir, { recursive: true, force: true });
-  voice.scenes.forEach((s, i) => {
-    groups.scenes.push([`start:${s.id}`, toFrame(`start:${s.id}`)]);
-    groups.scenes.push([`mid:${s.id}`, toFrame(`mid:${s.id}`)]);
-    if (i === 0) return;
-    const cut = firstFrame(s);
-    const t = overlapOf(s);
-    const seam = `${voice.scenes[i - 1].id}>${s.id}`;
-    if (t === 0) {
-      groups.seams.push([`${seam} before cut`, cut - 1]);
-      groups.seams.push([`${seam} after cut`, cut]);
-      groups.seams.push([`${seam} after cut +2`, cut + 2]);
-    } else {
-      groups.seams.push([`${seam} before`, cut - 2]);
-      groups.seams.push([`${seam} middle`, cut + Math.floor(t / 2)]);
-      groups.seams.push([`${seam} after`, cut + t + 2]);
-    }
-  });
+  if (!listOnly) rmSync(dir, { recursive: true, force: true });
+  Object.assign(groups, reviewFrames(voice));
   for (const [name, list] of Object.entries(groups)) {
     list.forEach(([label, frame], n) => {
       jobs.push([label, frame, `${dir}/${name}/${String(n).padStart(3, "0")}.png`, full ? 1 : 0.5]);
     });
   }
+}
+if (listOnly) {
+  for (const [label, frame] of jobs) console.log(`${label}  ${frame}`);
+  process.exit(0);
 }
 for (const [, , file] of jobs) mkdirSync(dirname(file), { recursive: true });
 

@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-21, scene seconds without the overlap, and review sheets that start at frame 0
+
+A test build (a 15 s Sorani text-only Reel, five 3 s scenes with 0.5 s transitions) found two things in the helpers.
+
+- **`sync-story.mjs --seconds` wrote 3.5 for a 3 s scene.** voice.json stores a scene's whole length, and the last 15 frames of it are the transition the next scene shares. The Seconds column now holds the time the scene is on screen as the viewer counts it: its length less the next scene's overlap (the last scene keeps all of its frames). Five 3 s scenes read 3.0 each and the column adds up to 15.0, the video's length. A scene with no `overlap` field takes the file's `transitionFrames`, and a file with no transitions is written as before (one decimal, the whole length). Each number is still rounded to 0.1 s.
+- **`stills.mjs <id> review` started at frame 9, never frame 0.** A scene's start still is taken 0.3 s (9 frames) after its incoming transition so the scene has settled, and the first scene has no transition in. Its start is now frame 0 itself, the cover frame the apps show. Every other frame is where it was: later scene starts keep their 0.3 s, and so do the middles and seams. A single `start:<scene>` spec is unchanged too.
+- The review frame list is now `reviewFrames(voice)` in `setup-lib.mjs` (the seconds rule is `onScreenFrames` beside it), and `stills.mjs review --list` prints the frames without bundling or rendering.
+- storyboard-and-gates.md, review.md, production.md and toolbox.md say so.
+- Tests: `.github/tests/sheets.test.mjs`, 14 tests (a made-up s2 voice.json, a hard cut, a missing `overlap` field, a file with no transitions, a one-scene video; no rendering). 11 of the first 12 failed before the change and 1 guards the no-transition output; the last two (`overlapFrames`, `stills.mjs review --list` run for real in a scratch folder) were added after the first wrong versions showed gaps. 21 wrong versions planted by hand: 21 caught (the first 17 caught 15; the misses were an untested first-scene branch and a stills.mjs that overrode the list).
+
 ## 2026-12-21, the HyperFrames path: review-check reads a HyperFrames render, the sound gets mastered, free-sfx takes `--out`
 
 A test build (a 20 s café menu a non-coder edits himself, made the HyperFrames way) found four places where the skill sends non-coders to HyperFrames and then assumes Remotion.
