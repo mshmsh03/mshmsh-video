@@ -340,7 +340,8 @@ You can't hear the video, so measure it and look at frames:
    spots where you planned silences. A file rendered some other way gets the
    same mastering from `node scripts/master-audio.mjs out/<file>.mp4`, in
    `<file>-master.mp4` (tested 2026-11-18: -18.1 to -13.9 LUFS, the picture
-   copied, not re-encoded).
+   copied, not re-encoded). A HyperFrames render is such a file: hyperframes.md
+   says when, and how to add the step to a person's own render file.
 4. **Frames from the final file** for anything time-sensitive:
    `ffmpeg -ss <sec> -i out/x.mp4 -frames:v 1 -vf scale=540:-1 out/check.png`,
    or the whole video on one contact sheet (toolbox.md, "Verification tools").

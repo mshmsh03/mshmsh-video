@@ -6,7 +6,7 @@ Adapted from HeyGen's HyperFrames `review.md` and its `check` warnings (Apache-2
 
 ## 1. Measure, then look
 
-1. **The numbers.** `node scripts/review-check.mjs` measures most of these from `story.json`, `voice.json` and the code, and `node scripts/review-check.mjs out/<file>.mp4` adds the rendered file (`render.mjs` runs it for you). It writes `out/review-check.md`. Go through what it can't measure by hand. A hit is a question, not a rule: fix it, or keep it on purpose and say why in `REVIEW.md`.
+1. **The numbers.** `node scripts/review-check.mjs` measures most of these from `story.json`, `voice.json` and the code, and `node scripts/review-check.mjs out/<file>.mp4` adds the rendered file (`render.mjs` runs it for you; on a HyperFrames render you run it, and it reads the size from the file and skips the story, voice and caption checks). It writes `out/review-check.md`. Go through what it can't measure by hand. A hit is a question, not a rule: fix it, or keep it on purpose and say why in `REVIEW.md`.
 
    | Check | Fails when | Measured by review-check |
    | --- | --- | --- |
@@ -27,7 +27,7 @@ Adapted from HeyGen's HyperFrames `review.md` and its `check` warnings (Apache-2
    | Script tells | scenes over 26 words, "Introducing" first, the banned words, words stretched over 1 s (a number is allowed the time it takes to say it: "310" is four words) | yes |
    | Render faults | `Math.random()`, CSS animations, `staticFile` paths that don't exist, scenes still placeholders | yes |
 
-2. **The review sheets.** `node scripts/stills.mjs <CompositionId> review` renders every scene just after it starts and at its middle, every seam (just before the transition, its middle, just after), and tiles them into `out/stills/review/scenes.png`, `seams.png` and `phone.png` (the middles at 360 px wide, the size a phone shows them). Open all three. `legend.txt` says which file is which moment.
+2. **The review sheets.** `node scripts/stills.mjs <CompositionId> review` renders every scene just after it starts and at its middle, every seam (just before the transition, its middle, just after), and tiles them into `out/stills/review/scenes.png`, `seams.png` and `phone.png` (the middles at 360 px wide, the size a phone shows them). Open all three. `legend.txt` says which file is which moment. On HyperFrames the snapshots can't take variables, so to test the longest and the empty text, make a short draft render with `--variables-file` (`hf render --quality draft --variables-file <long.json> -o out/test-long.mp4`) and look at its frames.
 3. **Motion between the frames.** For the hero move and the payoff, render 6 to 8 stills across the move (`node scripts/stills.mjs <id> 412 416 420 ...`), or a word spec on each side of it.
 4. **The rendered file.** review-check reports integrated loudness, true peak, the silences, a narrator nobody hears and music less than 10 dB under the voice; `scripts/check-audio.mjs` gives speech against music at any moment; render.mjs masters every final render (`scripts/master-audio.mjs`). You can't hear it; say so.
 

@@ -2,8 +2,13 @@
 // run as one command. Run from the Remotion project root:
 //
 //   node scripts/review-check.mjs [out/video-v2.mp4] [--platform reels]
-//     [--post tiktok,reels,reels-ad,shorts,whatsapp]
+//     [--post tiktok,reels,reels-ad,shorts,youtube,whatsapp]
 //     [--story src/story/story.json] [--voice src/story/voice.json]
+//
+// A HyperFrames project (hyperframes.json and index.html in the folder, no src/story/story.json), or
+// a video in a folder with no story at all, has no story or voice to check: no P0 for their absence,
+// the size, length and frame checks are read from the video file itself (ffprobe), and the report
+// says in one line which checks did not run. A Remotion project is read as before.
 //
 // Without a video it checks the script, the timings and the code; with one it
 // also checks the rendered file: an empty first frame, black or frozen
@@ -49,6 +54,16 @@ const readJson = (path) => {
 // --- The composition: size and platform, from Root.tsx -------------------
 let width = 1080;
 let height = 1920;
+// No story to check: a HyperFrames project (hyperframes.json and index.html, no story.json), or a video
+// in a folder with neither a Remotion project nor a story. The size then comes from the file.
+const hyperframes = existsSync("hyperframes.json") && existsSync("index.html") && !existsSync(storyPath);
+const noStory = hyperframes || (Boolean(video) && !existsSync("src/Root.tsx") && !existsSync(storyPath));
+let sizeKnown = !noStory;
+if (noStory && video && existsSync(video)) {
+  const r = spawnSync("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", video], { encoding: "utf8" });
+  const [w, h] = (r.stdout ?? "").trim().split(",").map(Number);
+  if (w > 0 && h > 0) { width = w; height = h; sizeKnown = true; }
+}
 try {
   const root = readFileSync("src/Root.tsx", "utf8");
   width = Number(root.match(/width=\{(\d+)\}/)?.[1] ?? width);
@@ -61,12 +76,15 @@ const k = Math.min(width, height) / 1080;
 // (Shorts up to 3 minutes); Meta's Reels publishing API (up to 15 minutes, 300 MB, 23 to 60 fps,
 // 25 Mbps) and its Reels ads guide (keep a repurposed Reel under 90 s); TikTok's API (up to 10
 // minutes and 4 GB; the app posts 3 minutes for every account); WhatsApp Status, 60 s a status in
-// reports (WhatsApp has no page on it). `cover`: the app shows a cover picture on the profile.
+// reports (WhatsApp has no page on it). YouTube, a normal video: YouTube Help answer/71673 (15 minutes
+// by default; a phone-verified account up to 12 hours or 256 GB, whichever is less).
+// `cover`: the app shows a cover picture on the profile.
 const DESTINATIONS = {
   tiktok: { name: "TikTok", seconds: 600, limit: "10 minutes", mb: 4096, cover: true, soft: [180, "every account can post 3 minutes; longer needs 10-minute uploads, which not every account has"] },
   reels: { name: "Instagram Reels", seconds: 900, limit: "15 minutes", mb: 300, fps: [23, 60], mbps: 25, cover: true },
   "reels-ad": { name: "a Reels ad", seconds: 90, limit: "90 s for a Reel used as an ad (Meta's Reels ads guide)", mb: 300, fps: [23, 60], mbps: 25, cover: true },
   shorts: { name: "YouTube Shorts", seconds: 180, limit: "3 minutes; a longer video posts as a normal video" },
+  youtube: { name: "YouTube", seconds: 43200, limit: "12 hours (or 256 GB, whichever is less)", mb: 256 * 1024, soft: [900, "a channel that isn't phone-verified can upload 15 minutes (YouTube Help, answer/71673)", "verify the channel by phone (YouTube Studio, Settings, Channel, Feature eligibility), or make a 15-minute cut"] },
   whatsapp: { name: "WhatsApp Status", seconds: 60, limit: "60 s a status (reported; WhatsApp has no page on it), so the rest is cut off" },
 };
 const posts = postFlag !== null
@@ -115,7 +133,7 @@ const holdAllowance = (token) => {
 const hasRtl = story?.scenes?.some((s) => RTL.test(s.text ?? "")) ?? false;
 
 for (const p of posts.filter((p) => !DESTINATIONS[p])) note("P1", "--post", `${p} is not a destination review-check knows (it knows ${Object.keys(DESTINATIONS).join(", ")})`, "use those names, or check that app's limits by hand");
-if (!story) note("P0", storyPath, "missing or not valid JSON", "write the script first");
+if (!story && !noStory) note("P0", storyPath, "missing or not valid JSON", "write the script first");
 if (story && !voice) note("P0", voicePath, "missing", "run node scripts/make-voice.mjs (--draft for timings without a voice)");
 
 // Where the music starts: the scene named by music.start, or the first scene when none is.
@@ -198,7 +216,7 @@ if (story && voice) {
 // Fonts, captions and music are chosen per video in design.md, with a reason. The template's
 // own (Space Grotesk and JetBrains Mono, captions word by word in the accent, a music bed
 // under everything) is the look of every generated video when nobody chose.
-{
+if (!noStory) {
   const theme = existsSync("src/theme.ts") ? readFileSync("src/theme.ts", "utf8") : "";
   if (!existsSync("design.md")) {
     note("P2", "design.md", "no design.md, so nobody chose the fonts, captions and music for this brief", "write it (storyboard-and-gates.md, \"design.md template\")");
@@ -348,7 +366,7 @@ if (video) {
       const hasAudio = info.streams?.some((s) => s.codec_type === "audio");
       measured.duration = duration;
       measured.size = v ? `${v.width}x${v.height}` : "?";
-      if (v && (v.width !== width || v.height !== height) && !/-draft/.test(video)) note("P2", video, `${v.width}x${v.height}, but Root.tsx says ${width}x${height}`, "a draft render (--scale) is fine; a final one should match");
+      if (!noStory && v && (v.width !== width || v.height !== height) && !/-draft/.test(video)) note("P2", video, `${v.width}x${v.height}, but Root.tsx says ${width}x${height}`, "a draft render (--scale) is fine; a final one should match");
       if (voice && Math.abs(duration - voice.totalFrames / voice.fps) > 0.25) {
         note("P1", video, `${duration.toFixed(2)} s, but voice.json says ${(voice.totalFrames / voice.fps).toFixed(2)} s`, "render again after make-voice");
       }
@@ -362,21 +380,21 @@ if (video) {
         const d = DESTINATIONS[key];
         if (!d) continue;
         if (duration > d.seconds + 0.5) note("P1", video, `${duration.toFixed(0)} s is too long for ${d.name}: it takes up to ${d.limit}`, `make a shorter cut (cut-from.mjs, "Coming back to a video")`);
-        else if (d.soft && duration > d.soft[0] + 0.5) note("P2", video, `${duration.toFixed(0)} s on ${d.name}: ${d.soft[1]}`, "check the account, or make a 3-minute cut");
+        else if (d.soft && duration > d.soft[0] + 0.5) note("P2", video, `${duration.toFixed(0)} s on ${d.name}: ${d.soft[1]}`, d.soft[2] ?? "check the account, or make a 3-minute cut");
         if (d.mb && mb > d.mb) note("P1", video, `${mb.toFixed(0)} MB is over ${d.name}'s ${d.mb} MB`, "render it with a higher --crf, or shorter");
         if (d.fps && fpsNow && (fpsNow < d.fps[0] - 0.01 || fpsNow > d.fps[1] + 0.01)) note("P1", video, `${fpsNow.toFixed(0)} fps: ${d.name} takes ${d.fps[0]} to ${d.fps[1]} fps`, "render at 30 fps");
         if (d.mbps && mbps > d.mbps) note("P1", video, `${mbps.toFixed(1)} Mbps is over ${d.name}'s ${d.mbps} Mbps`, "render it with a higher --crf");
       }
       const coverFor = posts.filter((p) => DESTINATIONS[p]?.cover).map((p) => DESTINATIONS[p].name);
       const coverFile = video.replace(/(-master)?\.mp4$/i, "-cover.png");
-      if (coverFor.length && !existsSync(coverFile)) note("P2", video, `${coverFor.join(" and ")} show a cover picture on the profile, and there is no ${coverFile}`, "a final render.mjs makes one (--cover <seconds> picks the frame); keep its words in the middle, where the profile grid crops it");
+      if (coverFor.length && !existsSync(coverFile)) note("P2", video, `${coverFor.join(" and ")} show a cover picture on the profile, and there is no ${coverFile}`, `${noStory ? `make one: ffmpeg -ss <seconds> -i ${video} -frames:v 1 ${coverFile}` : "a final render.mjs makes one (--cover <seconds> picks the frame)"}; keep its words in the middle, where the profile grid crops it`);
 
       // Colour tags. YouTube asks for BT.709. A file in full range, in BT.601 or
       // untagged has its colours shifted by players.
       if (v) {
         const space = v.color_space ?? "untagged", range = v.color_range ?? "unknown";
         if (/^yuvj/.test(v.pix_fmt ?? "") || range === "pc" || space !== "bt709") {
-          note("P1", video, `colour is ${v.pix_fmt ?? "?"}, ${space}, ${range} range: players and YouTube expect BT.709 in the video range, so colours shift`, "render with render.mjs, which asks Remotion for --color-space=bt709");
+          note("P1", video, `colour is ${v.pix_fmt ?? "?"}, ${space}, ${range} range: players and YouTube expect BT.709 in the video range, so colours shift`, noStory ? "ask the render for BT.709, or, if the picture was drawn in BT.709 (a browser does), tag it: ffmpeg -i in.mp4 -c copy -bsf:v h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1:video_full_range_flag=0 out.mp4" : "render with render.mjs, which asks Remotion for --color-space=bt709");
         }
       }
 
@@ -747,7 +765,7 @@ if (video) {
 const order = { P0: 0, P1: 1, P2: 2 };
 notes.sort((a, b) => order[a.level] - order[b.level]);
 const counts = ["P0", "P1", "P2"].map((l) => `${notes.filter((n) => n.level === l).length} ${l}`).join(", ");
-const header = `Review check${video ? ` of ${video}` : ""} (${width}x${height}${platform ? `, ${platform}` : ""}${posts.length ? `, for ${posts.join(", ")}` : ""}): ${counts}`;
+const header = `Review check${video ? ` of ${video}` : ""} (${sizeKnown ? `${width}x${height}` : "size unknown"}${platform ? `, ${platform}` : ""}${posts.length ? `, for ${posts.join(", ")}` : ""}): ${counts}`;
 const facts = Object.keys(measured).length
   ? `Measured: ${[
       measured.duration !== undefined ? `${measured.duration.toFixed(2)} s` : null,
@@ -758,8 +776,11 @@ const facts = Object.keys(measured).length
       .filter(Boolean)
       .join(", ")}`
   : null;
+const skipped = noStory
+  ? `Not run (${hyperframes ? "a HyperFrames project, so no" : "no"} ${storyPath}): the story, voice and caption checks; the size, length and frame checks are read from the video file.`
+  : null;
 const body = notes.length ? notes.map((n) => `- ${n.level} ${n.line}`).join("\n") : "- nothing measurable to fix; now look at the review sheets (review.md)";
-const report = [header, facts, "", body, ""].filter((l) => l !== null).join("\n");
+const report = [header, facts, skipped, "", body, ""].filter((l) => l !== null).join("\n");
 mkdirSync("out", { recursive: true });
 writeFileSync("out/review-check.md", report);
 console.log(report);
