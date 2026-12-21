@@ -18,11 +18,14 @@
 //   node scripts/sync-story.mjs --seconds
 //
 // goes the other way after make-voice: fills the storyboard's "Seconds" column
-// with each scene's real length from voice.json (make-timing writes it too),
-// and changes nothing else.
+// with each scene's real time on screen from voice.json (make-timing writes
+// it too), and changes nothing else. A scene's length in voice.json includes
+// the transition it shares with the next scene; the column leaves that out, so
+// the scenes add up to the video's length: five 3 s scenes with 0.5 s
+// transitions read 3.0 each, 15.0 in all. Each is rounded to 0.1 s.
 
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { musicStartMissing, musicStartScene } from "./setup-lib.mjs";
+import { musicStartMissing, musicStartScene, onScreenFrames } from "./setup-lib.mjs";
 
 const arg = (name, fallback) => {
   const i = process.argv.indexOf(`--${name}`);
@@ -55,7 +58,9 @@ if (SECONDS) {
   const voice = JSON.parse(readFileSync(arg("voice", "src/story/voice.json"), "utf8"));
   const SEC = col("seconds");
   if (SEC < 0) throw new Error(`${BOARD} has no "Seconds" column`);
-  const length = Object.fromEntries(voice.scenes.map((sc) => [sc.id, (sc.durationInFrames / voice.fps).toFixed(1)]));
+  // The time each scene is on screen as the viewer counts it: its length less the transition it shares
+  // with the next scene, so the column adds up to the video's length (setup-lib.mjs, onScreenFrames).
+  const length = Object.fromEntries(voice.scenes.map((sc, i) => [sc.id, (onScreenFrames(voice, i) / voice.fps).toFixed(1)]));
   let filled = 0;
   for (let i = headerAt + 2; i < lines.length && /^\s*\|/.test(lines[i]); i++) {
     const c = cells(lines[i]);

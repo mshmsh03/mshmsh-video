@@ -199,6 +199,42 @@ export const musicStartScene = (start, ids) => {
 export const musicStartMissing = (start, id) =>
   `music.start "${start}" names no scene, so the music starts on the first scene, "${id}"`;
 
+// How voice.json stores a scene: `startSeconds` is where it begins, `durationInFrames` is its whole length,
+// and its last `overlap` frames are shared with the next scene's transition (make-voice.mjs, make-timing.mjs).
+// So the next scene starts durationInFrames - (the next scene's overlap) frames after this one, and that is
+// the time this scene is on screen as the viewer counts it. The first scene shares nothing with a scene
+// before it; a scene with no `overlap` field takes the file's transitionFrames; no transitionFrames is none.
+export const overlapFrames = (voice, i) => (i === 0 ? 0 : (voice.scenes[i].overlap ?? voice.transitionFrames ?? 0));
+
+// Frames scene i is on screen: its length less the frames the next scene takes over. These add up to the
+// video's totalFrames.
+export const onScreenFrames = (voice, i) =>
+  voice.scenes[i].durationInFrames - (voice.scenes[i + 1] ? overlapFrames(voice, i + 1) : 0);
+
+// The frames stills.mjs renders for `review`: [label, frame] pairs, `scenes` (every scene's start and
+// middle) and `seams` (2 frames before a transition, its middle, 2 frames after; a hard cut: the frame
+// before, the cut, 2 after). A later scene's start is 0.3 s after its incoming transition, once it has
+// settled. The first scene has no transition in, so its start is frame 0 itself: the cover frame the apps
+// show, which is the one review-check reads on the render.
+export const reviewFrames = (voice) => {
+  const scenes = [];
+  const seams = [];
+  voice.scenes.forEach((s, i) => {
+    const first = Math.round(s.startSeconds * voice.fps);
+    const t = overlapFrames(voice, i);
+    scenes.push([`start:${s.id}`, i === 0 ? 0 : first + t + Math.round(0.3 * voice.fps)]);
+    scenes.push([`mid:${s.id}`, first + Math.round(s.durationInFrames / 2)]);
+    if (i === 0) return;
+    const seam = `${voice.scenes[i - 1].id}>${s.id}`;
+    if (t === 0) {
+      seams.push([`${seam} before cut`, first - 1], [`${seam} after cut`, first], [`${seam} after cut +2`, first + 2]);
+    } else {
+      seams.push([`${seam} before`, first - 2], [`${seam} middle`, first + Math.floor(t / 2)], [`${seam} after`, first + t + 2]);
+    }
+  });
+  return { scenes, seams };
+};
+
 // Whether the video has no narrator. design.md's "Narration:" or "Voice:" line (or the brief's
 // "Voice and language:" line, brief.md in the references) says so with "none" or "no narration";
 // failing that, design.md says "no narration", "no voice" or "there is no voice" in its own words.

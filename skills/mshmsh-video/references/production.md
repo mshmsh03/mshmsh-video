@@ -320,7 +320,7 @@ You can't hear the video, so measure it and look at frames:
 
    `start:<scene>` (just after its transition) and `mid:<scene>` work as specs
    too. `node scripts/stills.mjs StoryVideo review` renders every scene's
-   start and middle and every seam, and tiles them into
+   start (the first scene's at frame 0, the cover frame) and middle and every seam, and tiles them into
    `out/stills/review/scenes.png`, `seams.png` and `phone.png` (360 px wide);
    that is the input to the review pass (review.md). It bundles once and renders
    every frame in one browser, three at a time (32 frames in 19 s in a 2-core
