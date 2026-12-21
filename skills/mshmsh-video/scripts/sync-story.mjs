@@ -17,6 +17,7 @@
 // with each scene's real length from voice.json, and changes nothing else.
 
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { musicStartMissing, musicStartScene } from "./setup-lib.mjs";
 
 const arg = (name, fallback) => {
   const i = process.argv.indexOf(`--${name}`);
@@ -95,6 +96,13 @@ story.scenes = rows.map((row, i) => {
 });
 const dropped = before.filter((s) => !rows.some((r) => r.id === s.id)).map((s) => s.id);
 writeFileSync(STORY, `${JSON.stringify(story, null, 2)}\n`);
+
+// A music.start that names no scene (the template's sample says "beginning") is left as it is: the
+// video starts the music on the first scene, and this line says so.
+const musicStart = musicStartScene(story.music?.start, story.scenes.map((s) => s.id));
+if (musicStart.missing) {
+  console.log(`${musicStartMissing(musicStart.missing, musicStart.id)}. To start it on another scene, set "music": { "start": "<scene id>" } in ${STORY}.`);
+}
 
 const words = (t) => t.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
 let total = 0;

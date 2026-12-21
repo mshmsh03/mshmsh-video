@@ -52,3 +52,10 @@ export const bidiGroups = (words: readonly string[]) => {
   });
   return groups;
 };
+
+// The scene the music bed starts on: story.json's music.start when a scene has that id, otherwise the
+// first scene (frame 0). The template's sample says "beginning", and a new storyboard replaces the sample
+// scenes, so the id can name nothing. scripts/setup-lib.mjs (musicStartScene) has the same rule for
+// sync-story.mjs and review-check.mjs.
+export const musicStartId = (start: string | undefined, ids: readonly string[]) =>
+  start && ids.includes(start) ? start : ids[0];

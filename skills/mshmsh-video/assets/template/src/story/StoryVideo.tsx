@@ -17,6 +17,7 @@ import { Placeholder } from "./Placeholder";
 import { SCENES } from "./scenes";
 import { Sfx } from "./Sfx";
 import story from "./story.json";
+import { musicStartId } from "./text";
 import { IS_DRAFT_VOICE, STORY_VOICE, wordAt } from "./voice";
 
 // The timeline, built from story.json and voice.json: you shouldn't need to
@@ -24,7 +25,7 @@ import { IS_DRAFT_VOICE, STORY_VOICE, wordAt } from "./voice";
 // music and silences come from story.json:
 //
 //   "music": { "start": "<scene id>", "gain": 0.5, "duck": 0.6, "offset": 12.3, "fadeOut": 3 }
-//     start:  the scene the music bed starts on (default: the first)
+//     start:  the scene the music bed starts on (default: the first, also when no scene has this id)
 //     gain:   10 ** ((-24 - trackRmsDb) / 20), about -24 dBFS between lines (music.md)
 //     duck:   how far it dips under the narrator (0.6 is about 8 dB)
 //     offset: seconds into the track to start from, its strongest section (hf audio --only sections)
@@ -94,7 +95,9 @@ export const StoryVideo: React.FC<{ readonly platform?: Platform }> = ({
   const cfg = STORY.music ?? {};
   const gain = cfg.gain ?? 0.5;
   const duck = cfg.duck ?? 0.6;
-  const musicStart = cfg.start ? startFrame(cfg.start) : 0;
+  const musicStart = startFrame(
+    musicStartId(cfg.start, STORY_VOICE.scenes.map((s) => s.id)) ?? "",
+  );
   const silences = STORY.scenes.flatMap((s) => {
     if (!s.silence) return [];
     const {

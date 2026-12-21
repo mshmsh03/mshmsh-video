@@ -27,6 +27,16 @@ On a real video (t3, a story with photos shown as prints with a white border) re
 - SKILL.md and toolbox.md say so.
 - Tests: `.github/tests/voicecrash.test.mjs`, 7 tests: the real script in a scratch project with stand-ins for kokoro-js and sherpa-onnx-node and no models (they need ffmpeg and skip without it). 5 of 7 failed before the change (exit 139, nothing written); one skips on Windows (the signal test, which runs on Linux) and one guards what already worked. 11 of 12 wrong versions planted on purpose were caught here; the 12th (naming a signal) can only be caught on Linux, in CI. Not tested: the Gemini route (same code as Pocket and Supertonic, but it needs a key).
 
+## 2026-12-21, a music start that names no scene is no longer silent
+
+The template's `story.json` says `"music": { "start": "beginning" }`, and `beginning` is a sample scene. A new storyboard replaces the sample scenes, so the id named nothing, and the music quietly started at frame 0 in the render and in review-check. A builder had to find that by listening.
+
+- **Same fallback everywhere, on purpose:** a `music.start` that no scene has starts the music on the first scene (frame 0). `StoryVideo.tsx` takes it from `musicStartId` (story/text.ts), `sync-story.mjs` and `review-check.mjs` from `musicStartScene` (scripts/setup-lib.mjs). A test checks that the two give the same scene for real, missing, empty and mistyped ids.
+- **One line, from the scripts a builder runs after writing the storyboard:** `sync-story.mjs` prints `music.start "beginning" names no scene, so the music starts on the first scene, "<id>"` and how to change it; it leaves `story.json` as it is. `review-check.mjs` notes the same as a P1. `setup-project.mjs` runs sync-story, so a new project shows it at once.
+- **The template keeps `"start": "beginning"`.** Leaving `start` out would start the bed on frame 0, over the intro clip's own music in `FreezeScene`, and today's sample video would sound different. A real scene id and an omitted `start` behave as before and print nothing.
+- music.md says where the music starts and how to change it. toolbox.md said `setup-lib.mjs` isn't copied into a project; it is (review-check reads it), and sync-story now does too.
+- Tests: `.github/tests/musicstart.test.mjs`, 9 tests. 5 fail on the old code (a missing start in sync-story, with and without --quiet, in review-check, the render and the scripts agreeing, the wiring); the other 4 guard a real or omitted start.
+
 ## 2026-12-20, captions you can read over any picture, and right to left that stays right
 
 Words still to come sat at 50% with no outline or backing, the optional scrim was 38% black, one line height served every script, and nothing kept a Latin name or digits from flipping a Sorani line. Measured over a mid-grey frame (#9a9a9a) a word still to come read at 1.65:1 and, over white, the word being said at 3.1:1. Item 3 of the 2026 video research.
