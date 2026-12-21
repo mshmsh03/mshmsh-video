@@ -122,7 +122,7 @@ One row per scene, written before any scene component:
 | 1 | freeze | "Yep. That's me." | Their clip freezes, white flash, sticker | record scratch | "me" | 3.2 |
 ```
 
-Fill "Seconds" only after the voice step, with `sync-story.mjs --seconds`; never guess it. `sync-story.mjs` turns the approved table into `story.json` (the "Line" column becomes the captions, "On screen" the placeholder's `board`), so the words live in one place: change them here, then sync. Mark scenes that need a file the person hasn't sent yet ("needs: logo.svg"). Use the storyboard to spot problems early: a scene with two ideas, a scene with no visual, two gags in a row, a hook that takes more than three seconds.
+Fill "Seconds" only after the voice step, with `sync-story.mjs --seconds`; never guess it. `sync-story.mjs` turns the approved table into `story.json` (the "Line" column becomes the captions, "On screen" the placeholder's `board`), so the words live in one place: change them here, then sync. Settings in `story.json` that the table doesn't own (`say`, `hold`, `enter`, `silence`, `beats`) stay on their scene. A video with no narration adds a `Beats` column, the whole number of beats each scene lasts (make-timing.mjs turns it into frames); a blank cell keeps the number already in `story.json`. Mark scenes that need a file the person hasn't sent yet ("needs: logo.svg"). Use the storyboard to spot problems early: a scene with two ideas, a scene with no visual, two gags in a row, a hook that takes more than three seconds.
 
 ## Approval gates
 

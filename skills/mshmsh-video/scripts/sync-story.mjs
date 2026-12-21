@@ -1,20 +1,25 @@
 // Writes src/story/story.json's scenes from STORYBOARD.md, so the approved
 // storyboard is the one place the words live: each row's id, its line (the
 // captions' `text`) and its "On screen" note (the placeholder's `board`).
-// Settings already in story.json survive: the voice and speed, and each
-// scene's `say`, `lead`, `hold`, `enter` and `silence`, matched by id. Run it
-// after every storyboard change, then make-voice. From the project root:
+// Settings already in story.json survive: the voice and speed, and everything
+// on a scene it doesn't write itself (`say`, `lead`, `hold`, `enter`,
+// `silence`, `beats`, and any key you added), matched by id. Run it after
+// every storyboard change, then make-voice (or make-timing, with no voice).
+// From the project root:
 //
 //   node scripts/sync-story.mjs [--storyboard STORYBOARD.md] [--story src/story/story.json] [--fresh]
 //
 // --fresh drops the scenes already in story.json (setup-project uses it to
 // replace the template's sample story). An optional "Enter" or "Transition"
-// column sets `enter` (fade, slide, wipe, cut).
+// column sets `enter` (fade, slide, wipe, cut); an optional "Beats" column
+// sets `beats`, the whole number of beats a scene lasts when the music is the
+// clock (make-timing.mjs). An empty cell keeps the number already in story.json.
 //
 //   node scripts/sync-story.mjs --seconds
 //
 // goes the other way after make-voice: fills the storyboard's "Seconds" column
-// with each scene's real length from voice.json, and changes nothing else.
+// with each scene's real length from voice.json (make-timing writes it too),
+// and changes nothing else.
 
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { musicStartMissing, musicStartScene } from "./setup-lib.mjs";
@@ -44,6 +49,7 @@ const ID = col("id");
 const LINE = col("line", "text");
 const ONSCREEN = col("on screen", "visual", "picture");
 const ENTER = col("enter", "transition");
+const BEATS = col("beats");
 
 if (SECONDS) {
   const voice = JSON.parse(readFileSync(arg("voice", "src/story/voice.json"), "utf8"));
@@ -74,7 +80,9 @@ for (const line of lines.slice(headerAt + 1)) {
   const id = unquote(c[ID] ?? "");
   const text = unquote(c[LINE] ?? "");
   if (!id || !text) continue;
-  rows.push({ id, text, board: ONSCREEN >= 0 ? unquote(c[ONSCREEN] ?? "") : undefined, enter: ENTER >= 0 ? unquote(c[ENTER] ?? "").toLowerCase() : undefined });
+  const beatsText = BEATS >= 0 ? unquote(c[BEATS] ?? "") : "";
+  if (beatsText && !/^[1-9]\d*$/.test(beatsText)) throw new Error(`Scene "${id}": the Beats cell must be a whole number of beats, like 4 (got "${beatsText}")`);
+  rows.push({ id, text, board: ONSCREEN >= 0 ? unquote(c[ONSCREEN] ?? "") : undefined, enter: ENTER >= 0 ? unquote(c[ENTER] ?? "").toLowerCase() : undefined, beats: beatsText ? Number(beatsText) : undefined });
 }
 if (!rows.length) throw new Error(`No rows with an id and a line in ${BOARD}`);
 const dupes = rows.map((r) => r.id).filter((id, i, all) => all.indexOf(id) !== i);
@@ -84,14 +92,19 @@ const story = existsSync(STORY)
   ? JSON.parse(readFileSync(STORY, "utf8"))
   : { voice: "af_heart", speed: 1.0, fps: 30, transitionFrames: 15, leadIn: 0.35, tail: 0.45, scenes: [] };
 const before = FRESH ? [] : story.scenes ?? [];
-const KEEP = ["say", "lead", "hold", "enter", "silence"];
 story.scenes = rows.map((row, i) => {
   const old = before.find((s) => s.id === row.id) ?? {};
-  const scene = { id: row.id, text: row.text };
-  for (const key of KEEP) if (old[key] !== undefined) scene[key] = old[key];
+  // The row owns the id and the line; every other key the scene had stays.
+  const { id: _id, text: _text, ...rest } = old;
+  const scene = { id: row.id, text: row.text, ...rest };
+  if (row.beats) scene.beats = row.beats;
   if (scene.hold === undefined) scene.hold = i === rows.length - 1 ? 2.2 : 0.6;
   if (row.enter && ["fade", "slide", "wipe", "cut"].includes(row.enter)) scene.enter = row.enter;
-  if (row.board) scene.board = row.board;
+  // With an "On screen" column the storyboard owns the note, empty cells too; without one the old note stays.
+  if (ONSCREEN >= 0) {
+    if (row.board) scene.board = row.board;
+    else delete scene.board;
+  }
   return scene;
 });
 const dropped = before.filter((s) => !rows.some((r) => r.id === s.id)).map((s) => s.id);
