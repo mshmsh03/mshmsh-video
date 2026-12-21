@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-21, no two template files whose names differ only in letter case
+
+`assets/template/src/story/` held both `grain.ts` and `Grain.tsx`. Windows and macOS treat those names as one file, and `./grain` can mean either, so type-checking failed on this PC and both builders in the 2026-12-20 test round renamed one by hand.
+
+- **`grain.ts` is now `grainLayer.ts`** (it exports `grainLayer`; `git mv`, no new file). `Grain.tsx` imports it from `./grainLayer`. production.md, toolbox.md and the banding test name the new file. The 2026-12-20 entry below still says `grain.ts`: that was its name then.
+- Tests: `.github/tests/grainname.test.mjs`, 6 tests. Over all of `skills/`: no two files in one folder with the same name once lowercased, with or without the extension (`gemini-auth.mjs` next to `gemini-auth.py` is fine: same case, so nothing is ambiguous); in the template's `.ts` and `.tsx` files, no relative import that reaches a file only by a different letter case (a file that is not there at all, like the narration step's `voice.json`, is left alone). Two of the three checks on the real tree failed before the change; the third (imports) guards what already worked, and three more tests run the checks on small made-up folders. 12 wrong versions of the checks and the tree were tried by hand: all 12 caught.
+
 ## 2026-12-20, captions you can read over any picture, and right to left that stays right
 
 Words still to come sat at 50% with no outline or backing, the optional scrim was 38% black, one line height served every script, and nothing kept a Latin name or digits from flipping a Sorani line. Measured over a mid-grey frame (#9a9a9a) a word still to come read at 1.65:1 and, over white, the word being said at 3.1:1. Item 3 of the 2026 video research.

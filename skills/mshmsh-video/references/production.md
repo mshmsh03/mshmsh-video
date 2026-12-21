@@ -199,7 +199,7 @@ F5 voices (toolbox.md, "Voice" and "Sorani voices").
   `translate: "100% 0%" → "0% 0%"` on a narration word.
 - `<Grain />` right after a full-frame gradient, before the scene's content: coarse grey
   noise in soft-light that keeps a dark gradient from turning into stripes once the apps
-  compress it (`grain.ts` has the measurements; `opacity` and `seed` props).
+  compress it (`grainLayer.ts` has the measurements; `opacity` and `seed` props).
 - `<Terminal title lines={[{ at, kind: "typed"|"output"|"error"|"success", text, sound }]} />`:
   types at 26 chars/s, plays `sound` when a typed line finishes or an error
   appears.
