@@ -19,9 +19,9 @@ const skill = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "skills"
 const launcherPath = join(skill, "hyperframes", "hyperframes", "scripts", "plugin-cli.mjs");
 const doc = readFileSync(join(skill, "references", "hyperframes.md"), "utf8").replace(/\r\n/g, "\n");
 
-// The two launcher lines in "Running the CLI".
-const bashLine = doc.split("\n").find((l) => /^\s*- Bash: `.*plugin-cli\.mjs/.test(l));
-const psLine = doc.split("\n").find((l) => /^\s*- PowerShell: `.*plugin-cli\.mjs/.test(l));
+// The two launcher lines in "Running the CLI" (the ones that run node, not the lines that find the folder).
+const bashLine = doc.split("\n").find((l) => /^\s*- Bash: `.*node ".*plugin-cli\.mjs/.test(l));
+const psLine = doc.split("\n").find((l) => /^\s*- PowerShell: `.*node ".*plugin-cli\.mjs/.test(l));
 const alive = (pid) => {
   try {
     process.kill(pid, 0);
