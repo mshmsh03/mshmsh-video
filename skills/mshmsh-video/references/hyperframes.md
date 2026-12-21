@@ -45,7 +45,27 @@ This skill always runs the workflow; HyperFrames is only the engine. If a separa
    - **Captions:** the words and times in `voice.json` (`startMs`/`endMs` from the start of each voice file, plus the scene's start and `voiceFrom`) become caption groups in one captions sub-composition (their `captions.md`). For Arabic and Kurdish, set `dir="rtl"` and load an Arabic-script font that has the Sorani letters (production.md lists them) with `@font-face` from `assets/fonts/`.
    - **Music:** the same track as `<audio id="music" data-timeline-role="music">`; beats from `hf beats`.
 4. **The loop:** `hf lint` while writing; `hf check --json` and fix every error; `hf snapshot --review` and this skill's review.md; `hf preview` and give the person the Studio link (the preview gate); then `hf render --quality draft` while iterating and `--quality delivery -o out/<name>-v1.mp4` for the final. Confirm the file isn't empty, its `ffprobe` length matches the root's `data-duration`, and check frames and `hf audio out/<file>.mp4 --json`.
+   - **Master the sound before delivery.** `render.mjs` does it for Remotion only; a HyperFrames render comes out near -18 LUFS, quiet on a phone. Run `node scripts/master-audio.mjs out/<name>-v1.mp4`: it writes `out/<name>-v1-master.mp4` (about -14 LUFS, true peak under -1 dBTP, the picture copied) and that is the file to deliver.
+   - **Then check that file:** `node scripts/review-check.mjs out/<name>-v1-master.mp4 --post youtube` (or the app it is for). In a folder with `hyperframes.json` and `index.html` and no `src/story/story.json` it reads the size, length and frames from the file, skips the story, voice and caption checks (the report says so in one line), and gives no P0 for a missing story.
 5. **The person's own edits.** Studio rewrites the files. Before changing anything in a later turn, run `hf timeline --json` to see what plays when, and build on what they changed.
+6. **When the person makes new videos themselves** (a `make-video.bat` that runs `hyperframes render` on a `menu.json` they edit, say), nothing masters their renders: `master-audio.mjs` is in this skill, not in their folder. Add a mastering step to their own render file, after the render line. It works without this skill's scripts (it needs only ffmpeg, which `hyperframes render` already needs) and uses the same target as `master-audio.mjs`: -14 LUFS, true peak -1 dBTP. Two passes of ffmpeg's `loudnorm`, in a `master.mjs` beside the bat file (Node is there, since the bat file runs `npx`):
+
+   ```js
+   // Brings a render to -14 LUFS, true peak -1 dBTP: node master.mjs renders/video.mp4 writes renders/video-master.mp4
+   import { spawnSync } from "node:child_process";
+   const input = process.argv[2];
+   const output = input.replace(/\.mp4$/i, "-master.mp4");
+   const ffmpeg = (args) => spawnSync("ffmpeg", ["-hide_banner", "-nostats", ...args], { encoding: "utf8", maxBuffer: 1 << 26 });
+   const target = "I=-14:TP=-1:LRA=11";
+   const log = ffmpeg(["-i", input, "-af", `loudnorm=${target}:print_format=json`, "-vn", "-f", "null", "-"]).stderr;
+   const m = JSON.parse(log.slice(log.lastIndexOf("{"), log.lastIndexOf("}") + 1));
+   const pass2 = `loudnorm=${target}:measured_I=${m.input_i}:measured_TP=${m.input_tp}:measured_LRA=${m.input_lra}:measured_thresh=${m.input_thresh}:offset=${m.target_offset}:linear=true`;
+   const r = ffmpeg(["-y", "-i", input, "-c:v", "copy", "-af", pass2, "-ar", "48000", "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", output]);
+   if (r.status !== 0) { console.error(r.stderr.slice(-600)); process.exit(1); }
+   console.log(output);
+   ```
+
+   In the bat file, add `call node master.mjs "renders\winter-menu_%STAMP%.mp4"` after the render line and name `winter-menu_%STAMP%-master.mp4` in its "Done" message. In the person's how-to (the plain text they read), say in one line that the step is there: the new video's sound is levelled to -14 LUFS, and the file to post ends in `-master`. Run the bat file or the render line once yourself and check the result (`hf audio <file> --only loudness --json`), and say if you couldn't.
 
 Tested on Windows 11 (2026-11-17): the launcher, telemetry off, `capture`, `beats` and `audio`. A full HyperFrames build and render has not been tested on this PC yet (Intel integrated graphics, 16 GB RAM: expect slow renders, and render one thing at a time).
 

@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-21, the HyperFrames path: review-check reads a HyperFrames render, the sound gets mastered, free-sfx takes `--out`
+
+A test build (a 20 s café menu a non-coder edits himself, made the HyperFrames way) found four places where the skill sends non-coders to HyperFrames and then assumes Remotion.
+
+- **review-check on a HyperFrames render.** A folder with `hyperframes.json` and `index.html` and no `src/story/story.json` is a HyperFrames project; so is a bare folder with a video and neither a Remotion project nor a story. There the check gives no P0 for a missing story or voice, reads the size from the video file (ffprobe) instead of `Root.tsx` (the test build was read as 1080x1920 and got a P2 for being 1920x1080), skips the design.md, story, voice and caption checks, and says so in one line: `Not run (...): the story, voice and caption checks; ...`. Everything that needs no story still runs: an empty frame 0, black and frozen stretches, flashes, stripes, colour tags, loudness, silence, a long video with no sound. The colour-tag and cover notes no longer send a HyperFrames builder to `render.mjs`. A Remotion project, with or without a story, is read exactly as before.
+- **`--post youtube`** is now known: 12 hours or 256 GB, whichever is less, and a P2 over 15 minutes (a channel that isn't phone-verified), from YouTube Help answer/71673. Before, it was a P1 "not a destination review-check knows".
+- **Mastering on the HyperFrames path.** hyperframes.md ("Building a video in HyperFrames") says to run `node scripts/master-audio.mjs` on the render before delivery, then review-check on the master; the bundled CLI guide's render step says so too. For a project the person re-renders (a `make-video.bat`), it gives a short `master.mjs`: two passes of ffmpeg's `loudnorm` at -14 LUFS and -1 dBTP, the same target as `master-audio.mjs`, needing no script from the skill, with the bat line to add and a line for the person's how-to. Run on a quiet test file: -14.0 LUFS, true peak -9.5 dBTP.
+- **`free-sfx.mjs get <id> --out <folder>`** saves there instead of `public/sfx/` (the default is unchanged, and the `<Sfx>` hint is printed only for the default). A wrong sound name now stops before any folder is made.
+- **Review sheets.** review.md says that HyperFrames snapshots can't take variables, so the longest and the empty text are tested with a short draft render and `--variables-file`.
+- SKILL.md, toolbox.md, review.md and production.md say so.
+- Tests: `.github/tests/hfpath.test.mjs`, 30 tests (review-check on made-up HyperFrames and Remotion folders with ffmpeg videos, `free-sfx.mjs` with the sound planted in the models cache so nothing is downloaded, a text check on the docs, the doc's `master.mjs` run for real; h1's real master is read on this PC only and skipped elsewhere). 23 of the first 29 failed before the change and 6 guard what already worked (the 30th, which runs the doc's `master.mjs`, was added after). 17 wrong versions were planted by hand: 16 caught; the 17th (a wrong measured loudness in the doc's second pass) gives the same -14.0 LUFS on a steady test tone, so no test can tell it apart.
+
 ## 2026-12-21, no two template files whose names differ only in letter case
 
 `assets/template/src/story/` held both `grain.ts` and `Grain.tsx`. Windows and macOS treat those names as one file, and `./grain` can mean either, so type-checking failed on this PC and both builders in the 2026-12-20 test round renamed one by hand.

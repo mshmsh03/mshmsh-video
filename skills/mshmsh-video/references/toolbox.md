@@ -219,11 +219,11 @@ The HeyGen CLI is Linux and macOS only. On Windows, install it inside WSL and ru
 | `scripts/setup-project.mjs` | The whole project in one command (Remotion, packages, template, scripts, size and platform, script font, brand kit, sound effects, draft timings); `--update` for an older project. Run with the skill's own copy. |
 | `scripts/setup-lib.mjs` | The steps of setup-project that need no internet (what may already be in the folder, which letters each font loads), kept apart for the repo's tests; copied into a project, because review-check and sync-story read it (design.md, which scene the music starts on) |
 | `scripts/doctor.mjs` | Machine and project check before a build: ffmpeg filters, voice engine, HeyGen, mixed Remotion versions, stale `voice.json`, missing files, HEVC/HDR phone clips |
-| `scripts/review-check.mjs` | The measurable review checks in one pass, on the script and code, and on a rendered file, including empty frames and small things floating in empty space (review.md) |
+| `scripts/review-check.mjs` | The measurable review checks in one pass, on the script and code, and on a rendered file, including empty frames and small things floating in empty space (review.md). On a HyperFrames render it reads the size from the file and skips the story, voice and caption checks; `--post` knows youtube too |
 | `scripts/sync-story.mjs` | `STORYBOARD.md` → `story.json`, keeping each scene's settings; `--seconds` fills the storyboard's Seconds column |
 | `scripts/pronounce.mjs` | Phonemes of every name and odd word as the Kokoro voice will say them, to catch a misread name without hearing it |
 | `scripts/render.mjs` | Versioned renders (`out/<name>-vN.mp4`), `--draft` at half size, then review-check |
-| `scripts/master-audio.mjs` | Two-pass loudness to -14 LUFS, true peak under -1 dBTP, picture copied; render.mjs runs it on every final render |
+| `scripts/master-audio.mjs` | Two-pass loudness to -14 LUFS, true peak under -1 dBTP, picture copied; render.mjs runs it on every final render, and a HyperFrames render needs it run by hand (hyperframes.md) |
 | `scripts/voice-samples.mjs` | One numbered file of narrator samples (`out/voice-samples/all.mp3`) plus `list.txt` with what each voice may be used for. `--voices` takes names and the groups `kokoro` (the default), `supertonic`, `pocket`, `gemini`, `edge-ar`; a voice that can't run or that crashes is skipped, with the reason, in the last lines of `list.txt` |
 | `scripts/make-voice.mjs` | Narration for every scene, normalized, with word timings (Kokoro; `supertonic:`, `pocket:` and `gemini:` voices; Edge for an Edge voice name; for an `f5:` voice it reads the Sorani files `speak_story.py` wrote). `--draft`: silent estimated timings, no voice needed. Unchanged scenes are reused; `--fresh` re-speaks all. |
 | `scripts/gemini-take.mjs` | A Gemini voice's whole script in one request, one paragraph a scene, kept as `out/voice-takes/<name>.wav` with its voice, model and style beside it; `--only <id>` for one line |
@@ -233,7 +233,7 @@ The HeyGen CLI is Linux and macOS only. On Windows, install it inside WSL and ru
 | `scripts/free-assets.json` | Every free model, voice and music track the scripts can download, with its licence and credit. The free-assets workflow copies them to this repo's free-assets release, which the scripts try first |
 | `scripts/free-music.mjs` | The free music library: list by mood, a numbered preview, `get <id>` to `public/bgm/track.mp3` with the settings |
 | `scripts/make-sfx.mjs` | Sound effects made in code, for where remotion.media is blocked |
-| `scripts/free-sfx.mjs` | 25 recorded Kenney interface sounds (CC0): list by tag, a preview file, `get <id> [--as name]` to `public/sfx/` |
+| `scripts/free-sfx.mjs` | 25 recorded Kenney interface sounds (CC0): list by tag, a preview file, `get <id> [--as name] [--out <folder>]` to `public/sfx/`, or to the folder after `--out` (`assets/sfx` in a HyperFrames project) |
 | `scripts/free-emoji.mjs` | Google's 411 animated emoji (CC BY 4.0): search by name or feeling, `get <names>` to `public/emoji/` for `<Emoji>` |
 | `scripts/clean-voice.mjs` | Noise removal for a recording or a clip's sound (DPDFNet through sherpa-onnx); make-voice uses it on `"recorded"` scenes |
 | `scripts/transcribe.mjs` | Speech to `Caption` JSON with word times (Parakeet for English, Whisper otherwise, Silero VAD); make-voice uses it to time a recorded English take |
