@@ -84,8 +84,8 @@ const DESTINATIONS = {
   reels: { name: "Instagram Reels", seconds: 900, limit: "15 minutes", mb: 300, fps: [23, 60], mbps: 25, cover: true },
   "reels-ad": { name: "a Reels ad", seconds: 90, limit: "90 s for a Reel used as an ad (Meta's Reels ads guide)", mb: 300, fps: [23, 60], mbps: 25, cover: true },
   shorts: { name: "YouTube Shorts", seconds: 180, limit: "3 minutes; a longer video posts as a normal video" },
-  youtube: { name: "YouTube", seconds: 43200, limit: "12 hours (or 256 GB, whichever is less)", mb: 256 * 1024, soft: [900, "a channel that isn't phone-verified can upload 15 minutes (YouTube Help, answer/71673)", "verify the channel by phone (YouTube Studio, Settings, Channel, Feature eligibility), or make a 15-minute cut"] },
   whatsapp: { name: "WhatsApp Status", seconds: 60, limit: "60 s a status (reported; WhatsApp has no page on it), so the rest is cut off" },
+  youtube: { name: "YouTube", seconds: 43200, limit: "12 hours (or 256 GB, whichever is less)", mb: 256 * 1024, soft: [900, "a channel that isn't phone-verified can upload 15 minutes (YouTube Help, answer/71673)", "verify the channel by phone (YouTube Studio, Settings, Channel, Feature eligibility), or make a 15-minute cut"] },
 };
 const posts = postFlag !== null
   ? postFlag.split(",").map((p) => p.trim().toLowerCase()).filter(Boolean)
