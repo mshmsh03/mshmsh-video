@@ -1,7 +1,8 @@
 // Sets up a video project in one step: scaffolds Remotion if the folder is
 // new, adds the packages, copies this skill's template and scripts, sizes the
 // composition for the format, loads a font for Kurdish or Arabic, applies a
-// saved brand, downloads the sound effects and writes draft timings, so the
+// saved brand, downloads the sound effects and writes draft timings (for a video with no
+// narrator, make-timing's, when story.json has a grid), so the
 // Studio preview opens straight away. Run it from anywhere with the skill's
 // own copy (not a copy inside a project):
 //
@@ -35,7 +36,7 @@ import { createRequire } from "node:module";
 import { basename, dirname, extname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { writeSfx } from "./make-sfx.mjs";
-import { buildFontLoads, missingChoices, monoFor, moveScaffoldIn, NO_NARRATOR_NOTE, noNarrator, parseDesignText, scaffoldClash, scaffoldGit, setupStory, themeChoices } from "./setup-lib.mjs";
+import { buildFontLoads, missingChoices, monoFor, moveScaffoldIn, NO_NARRATOR_NOTE, noNarrator, parseDesignText, scaffoldClash, scaffoldGit, setupStory, setupTiming, themeChoices } from "./setup-lib.mjs";
 
 const SKILL = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const TEMPLATE = join(SKILL, "assets", "template", "src");
@@ -445,9 +446,21 @@ if (copied.includes("story/story.json") && existsSync(join(DIR, "STORYBOARD.md")
   }
 }
 
-// 8. Draft timings, so the Studio opens before a voice is chosen.
+// 8. Timings, so the Studio opens before the voice or the music is chosen (setup-lib.mjs, setupTiming):
+// draft timings for a narrated video; for one with no narrator, the music's grid when story.json has it.
+const fromBoard = copied.includes("story/story.json") && existsSync(join(DIR, "STORYBOARD.md"));
+const storyFile = join(DIR, "src", "story", "story.json");
+const plan = setupTiming(existsSync(storyFile) ? readJson(storyFile) : undefined, { narrated: !NO_NARRATOR, fromBoard });
 if (!existsSync(join(DIR, "src", "story", "voice.json"))) {
-  execFileSync(process.execPath, ["scripts/make-voice.mjs", "--draft"], { cwd: DIR, stdio: "inherit" });
+  for (const [script, ...args] of plan.steps) {
+    try {
+      execFileSync(process.execPath, [script, ...args], { cwd: DIR, stdio: "inherit" });
+    } catch (error) {
+      if (!NO_NARRATOR) throw error;
+      notes.push(`${script} stopped (its message is above); fix story.json and run it again.`);
+    }
+  }
+  if (plan.note) notes.push(plan.note);
 }
 
 log(`\nProject ready: ${DIR}`);
@@ -455,9 +468,4 @@ log(`Format ${FORMAT} (${WIDTH}x${HEIGHT}), platform ${PLATFORM}, script ${SCRIP
 if (copied.length) log(`Wrote: ${copied.join(", ")}`);
 if (kept.length) log(`Kept as they were: ${kept.join(", ")}${UPDATE ? "" : " (--update replaces shared components, with a backup)"}`);
 for (const n of notes) log(`Note: ${n}`);
-const fromBoard = copied.includes("story/story.json") && existsSync(join(DIR, "STORYBOARD.md"));
-log(
-  fromBoard
-    ? "\nNext: npx remotion studio (the storyboard plays as an animatic), pick the voice by ear, then fill in src/story/scenes.tsx scene by scene."
-    : "\nNext: write src/story/story.json (or STORYBOARD.md, then node scripts/sync-story.mjs), node scripts/make-voice.mjs --draft, npx remotion studio, then fill in src/story/scenes.tsx.",
-);
+log(plan.next);

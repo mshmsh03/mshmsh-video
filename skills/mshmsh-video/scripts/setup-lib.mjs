@@ -223,6 +223,37 @@ export const setupStory = (story, { script = "latin", narrated = true } = {}) =>
 export const NO_NARRATOR_NOTE =
   'The brief or design.md says there is no narrator, so story.json has "voice": "none" instead of the template\'s af_heart. Scene lengths come from the music: node scripts/make-timing.mjs (production.md, "No narration").';
 
+// What setup does about timings once story.json is in place, and what it says to do next.
+// A narrated video gets draft timings (make-voice --draft, silent), so the Studio opens before a
+// voice is picked. A video with no narrator has no voice to draft: its scene lengths come from the
+// music, so setup runs make-timing only when story.json already has a grid ("bpm" or "every") and a
+// whole number of "beats" on every scene (what make-timing needs), and otherwise runs nothing and
+// leaves the note. `steps` are the scripts to run, each as [script, ...args], from the project folder.
+export const setupTiming = (story, { narrated = true, fromBoard = false } = {}) => {
+  if (narrated) {
+    return {
+      steps: [["scripts/make-voice.mjs", "--draft"]],
+      next: fromBoard
+        ? "\nNext: npx remotion studio (the storyboard plays as an animatic), pick the voice by ear, then fill in src/story/scenes.tsx scene by scene."
+        : "\nNext: write src/story/story.json (or STORYBOARD.md, then node scripts/sync-story.mjs), node scripts/make-voice.mjs --draft, npx remotion studio, then fill in src/story/scenes.tsx.",
+    };
+  }
+  const list = story?.scenes;
+  const gridKnown = story?.bpm > 0 || story?.every > 0;
+  const beatsKnown = Array.isArray(list) && list.length > 0 && list.every((scene) => Number.isInteger(scene.beats) && scene.beats >= 1);
+  if (gridKnown && beatsKnown) {
+    return {
+      steps: [["scripts/make-timing.mjs"]],
+      next: "\nNext: pick the music (public/bgm) and run node scripts/make-timing.mjs again when its tempo is known, npx remotion studio, then fill in src/story/scenes.tsx.",
+    };
+  }
+  return {
+    steps: [],
+    note: 'No timings written: with no narrator the music sets the scene lengths. Pick the music, get its tempo (hf beats), put "bpm" (or "every", the seconds one phrase lasts) in story.json and a whole number of "beats" on every scene, then run node scripts/make-timing.mjs (production.md, "No narration").',
+    next: `\nNext: pick the music (public/bgm) and get its tempo, ${fromBoard ? 'put "bpm" and each scene\'s "beats" in story.json' : "write src/story/story.json with \"bpm\" and each scene's \"beats\" (or STORYBOARD.md, then node scripts/sync-story.mjs)"}, node scripts/make-timing.mjs, npx remotion studio, then fill in src/story/scenes.tsx.`,
+  };
+};
+
 // The weights of a Google font to load: the wanted ones it has, else its first two.
 export const pickWeights = (info, wanted) => {
   const available = Object.keys(info?.fonts?.normal ?? {});
