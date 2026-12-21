@@ -123,6 +123,16 @@ compute RMS per second:
   -24 between lines).
 - **Intro:** the track plays under the hero clip, and the record scratch stops it
   (`durationInFrames={scratch}`). The main music starts with chapter 1.
+- **Where it starts:** `"music": { "start": "<scene id>" }` in `story.json`. The
+  template's sample says `"beginning"`, the sample's second scene, so the intro
+  clip plays its own music and the bed comes in after the scratch. A new
+  storyboard replaces the sample scenes, so that id names nothing. Then the music
+  starts on the first scene (frame 0), the same way in the render and in
+  review-check, and `sync-story.mjs` and review-check each print one line
+  saying so (review-check: a P1). Set `start` to the scene you want, or leave
+  `start` out to start on the first scene without the line. Leave it out when
+  no scene plays music of its own; keep it pointing at the scene after a
+  `FreezeScene`, or the two tracks play at once.
 - **Comedic silence:** cut to 0 on a big reaction (the boom carries it) for
   about 1.3 s, then fade back over 0.5 s. Put silences on the one or two biggest
   gags only.

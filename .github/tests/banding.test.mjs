@@ -1,5 +1,5 @@
 // Tests for banding: review-check compresses frames of the render the way the apps do and notes
-// visible stripes, and the template's <Grain> (story/grain.ts) keeps a dark gradient free of them.
+// visible stripes, and the template's <Grain> (story/grainLayer.ts) keeps a dark gradient free of them.
 // Run from the repo root:
 //   node --test .github/tests/*.test.mjs
 // They need ffmpeg; the one that renders the grain also needs Chrome (else it is skipped).
@@ -70,10 +70,10 @@ const CHROMES = process.platform === "win32"
     : ["/usr/bin/google-chrome", "/usr/bin/google-chrome-stable", "/usr/bin/chromium", "/usr/bin/chromium-browser"];
 const chrome = process.env.REMOTION_BROWSER_EXECUTABLE ?? CHROMES.find((p) => existsSync(p));
 
-// grain.ts, loaded as TypeScript (Node 22.18 or later strips the types).
+// grainLayer.ts, loaded as TypeScript (Node 22.18 or later strips the types).
 const grainModule = async (dir) => {
-  writeFileSync(join(dir, "grain.ts"), readFileSync(join(template, "story", "grain.ts"), "utf8"));
-  return import(pathToFileURL(join(dir, "grain.ts")).href);
+  writeFileSync(join(dir, "grainLayer.ts"), readFileSync(join(template, "story", "grainLayer.ts"), "utf8"));
+  return import(pathToFileURL(join(dir, "grainLayer.ts")).href);
 };
 const css = (style) => Object.entries(style).map(([k, v]) => `${k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}:${v}`).join(";");
 

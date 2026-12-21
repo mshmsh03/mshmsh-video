@@ -1,5 +1,42 @@
 # Changelog
 
+## 2026-12-21, no two template files whose names differ only in letter case
+
+`assets/template/src/story/` held both `grain.ts` and `Grain.tsx`. Windows and macOS treat those names as one file, and `./grain` can mean either, so type-checking failed on this PC and both builders in the 2026-12-20 test round renamed one by hand.
+
+- **`grain.ts` is now `grainLayer.ts`** (it exports `grainLayer`; `git mv`, no new file). `Grain.tsx` imports it from `./grainLayer`. production.md, toolbox.md and the banding test name the new file. The 2026-12-20 entry below still says `grain.ts`: that was its name then.
+- Tests: `.github/tests/grainname.test.mjs`, 6 tests. Over all of `skills/`: no two files in one folder with the same name once lowercased, with or without the extension (`gemini-auth.mjs` next to `gemini-auth.py` is fine: same case, so nothing is ambiguous); in the template's `.ts` and `.tsx` files, no relative import that reaches a file only by a different letter case (a file that is not there at all, like the narration step's `voice.json`, is left alone). Two of the three checks on the real tree failed before the change; the third (imports) guards what already worked, and three more tests run the checks on small made-up folders. 12 wrong versions of the checks and the tree were tried by hand: all 12 caught.
+
+## 2026-12-21, review-check: a caption on a pill over a photo's border is not a false alarm
+
+On a real video (t3, a story with photos shown as prints with a white border) review-check gave two P1 notes, "the caption reads at 2.0:1" at 1.2 s and "4.3:1" at 11.1 s. By eye the cream words on their opaque red pill read plainly. The band the check measures also holds the print's border and picture beside and behind the pill, and those pixels were counted as caption ink and measured against the pill colour.
+
+- **The words are measured inside the pill only.** The check now looks for a backing box: a colour that fills at least half of a compact rectangle (6% of the band or more) with other colours, the words, on it. When it finds one, the ink is taken only from inside that box's rows and columns (inset a little), and measured against the box's colour. Before, the biggest other colour in the band was taken as the box, and here that was the mustard frame around the photo.
+- **Kept as before:** a caption with no backing over a flat colour, a caption whose words are too close to the pill's colour, and a pill whose colour is also the frame around the photo (no compact box to find, so the old reading stands) are all still noted or passed as they were.
+- storyboard-and-gates.md says so.
+- Tests: `.github/tests/capedge.test.mjs`, 7 tests (frames made with ffmpeg; t3's and d3's real videos, skipped with a message when those files are missing). 3 failed before the change (the pill over the photo, the pill over a flat frame, and t3's real video, which gave both notes); the other 4 guard what already worked. t3 had a third note after the first version of the change, at 22.8 s, where the frame around the photo is the same red as the pill; that is why the old reading is kept when no compact box is found. d3 stays at 0 notes.
+
+## 2026-12-21, one voice that crashes no longer loses every sample
+
+`voice-samples.mjs "<line>" --voices kokoro,supertonic` on a Windows PC made the five Kokoro samples, then Supertonic printed "The requested API version [28] is not available, only API versions [1, 21] are supported in this build. Current ORT Version is: 1.21.0" and the whole program died with a segfault (exit 139). `all.mp3` and `list.txt` were never written and the Kokoro samples were lost.
+
+- **Cause, checked:** Kokoro loads its own onnxruntime (1.21) into the process first; sherpa-onnx-node, which needs a newer one, then gets the copy already loaded. Supertonic alone on the same PC works (exit 0, 44.1 kHz). Kokoro then Supertonic in one process crashes the same way.
+- **Pocket, Supertonic and Gemini voices are now spoken in a child process of the same script** (`--speak-one`: the job on stdin, the audio back as a WAV). Each voice gets its own process, so a crash costs that voice only, and Kokoro and sherpa-onnx never share one. Run on this PC: `--voices af_heart,supertonic:F1,supertonic:M1` makes all three and exits 0. Cost: each Supertonic or Pocket voice loads its model again.
+- **A voice that dies is skipped with the reason in one line**, printed and added at the end of `list.txt`: `skipped supertonic:F1: crashed (exit 139): The requested API version [28] is not available`. It reads `crashed (SIGSEGV)` for a signal and `crashed (0xC0000005)` for a Windows access violation. A voice that only throws an error is skipped as before and now appears in `list.txt` too. If every voice fails it still stops with "No voice could be sampled". The numbering has no gap.
+- **Not changed:** `make-voice.mjs` has no such problem: with a `supertonic:` story voice it never loads Kokoro (checked: two scenes, exit 0). `doctor.mjs` gets no warning, since Supertonic works alone. A Kokoro crash would still stop `voice-samples.mjs`, because Kokoro stays in the main process.
+- SKILL.md and toolbox.md say so.
+- Tests: `.github/tests/voicecrash.test.mjs`, 7 tests: the real script in a scratch project with stand-ins for kokoro-js and sherpa-onnx-node and no models (they need ffmpeg and skip without it). 5 of 7 failed before the change (exit 139, nothing written); one skips on Windows (the signal test, which runs on Linux) and one guards what already worked. 11 of 12 wrong versions planted on purpose were caught here; the 12th (naming a signal) can only be caught on Linux, in CI. Not tested: the Gemini route (same code as Pocket and Supertonic, but it needs a key).
+
+## 2026-12-21, a music start that names no scene is no longer silent
+
+The template's `story.json` says `"music": { "start": "beginning" }`, and `beginning` is a sample scene. A new storyboard replaces the sample scenes, so the id named nothing, and the music quietly started at frame 0 in the render and in review-check. A builder had to find that by listening.
+
+- **Same fallback everywhere, on purpose:** a `music.start` that no scene has starts the music on the first scene (frame 0). `StoryVideo.tsx` takes it from `musicStartId` (story/text.ts), `sync-story.mjs` and `review-check.mjs` from `musicStartScene` (scripts/setup-lib.mjs). A test checks that the two give the same scene for real, missing, empty and mistyped ids.
+- **One line, from the scripts a builder runs after writing the storyboard:** `sync-story.mjs` prints `music.start "beginning" names no scene, so the music starts on the first scene, "<id>"` and how to change it; it leaves `story.json` as it is. `review-check.mjs` notes the same as a P1. `setup-project.mjs` runs sync-story, so a new project shows it at once.
+- **The template keeps `"start": "beginning"`.** Leaving `start` out would start the bed on frame 0, over the intro clip's own music in `FreezeScene`, and today's sample video would sound different. A real scene id and an omitted `start` behave as before and print nothing.
+- music.md says where the music starts and how to change it. toolbox.md said `setup-lib.mjs` isn't copied into a project; it is (review-check reads it), and sync-story now does too.
+- Tests: `.github/tests/musicstart.test.mjs`, 9 tests. 5 fail on the old code (a missing start in sync-story, with and without --quiet, in review-check, the render and the scripts agreeing, the wiring); the other 4 guard a real or omitted start.
+
 ## 2026-12-20, captions you can read over any picture, and right to left that stays right
 
 Words still to come sat at 50% with no outline or backing, the optional scrim was 38% black, one line height served every script, and nothing kept a Latin name or digits from flipping a Sorani line. Measured over a mid-grey frame (#9a9a9a) a word still to come read at 1.65:1 and, over white, the word being said at 3.1:1. Item 3 of the 2026 video research.
