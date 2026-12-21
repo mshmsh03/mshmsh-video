@@ -1,10 +1,19 @@
-import voice from "./voice.json";
+import rawVoice from "./voice.json";
 
 // Written by scripts/make-voice.mjs from story.json (or by make-timing.mjs for
 // a video without narration). Run it before opening the Studio or rendering;
 // scene lengths and captions come from here. `--draft` writes estimated
 // timings with silent audio, so the preview works before a voice is picked.
-export const STORY_VOICE = voice;
+//
+// A video without narration has `"captions": []` in every scene, and TypeScript reads
+// that JSON as `never[]`, so `c.text` fails to compile. The caption type is written out.
+export type VoiceCaption = { text: string; startMs: number; endMs: number };
+type Raw = typeof rawVoice;
+export type StoryVoice = Omit<Raw, "scenes"> & {
+  scenes: (Omit<Raw["scenes"][number], "captions"> & { captions: VoiceCaption[] })[];
+};
+export const STORY_VOICE: StoryVoice = rawVoice;
+const voice = STORY_VOICE;
 export const IS_DRAFT_VOICE = Boolean((voice as { draft?: boolean }).draft);
 
 export type SceneId = string;

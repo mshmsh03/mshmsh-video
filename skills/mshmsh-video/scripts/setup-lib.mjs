@@ -156,3 +156,103 @@ export const musicStartScene = (start, ids) => {
 // The one line both scripts print for a start that names no scene.
 export const musicStartMissing = (start, id) =>
   `music.start "${start}" names no scene, so the music starts on the first scene, "${id}"`;
+
+// Whether the video has no narrator. design.md's "Narration:" or "Voice:" line (or the brief's
+// "Voice and language:" line, brief.md in the references) says so with "none" or "no narration";
+// failing that, design.md says "no narration", "no voice" or "there is no voice" in its own words.
+// The first of the texts with such a line decides; a narrated brief that only lists "No narration"
+// among its options has no such line, so it stays narrated.
+export const noNarrator = (...texts) => {
+  for (const text of texts) {
+    const line = text?.match(/^\s*-?\s*(?:Narration|Narrator|Voice(?: and language)?)\s*:(.*)$/im)?.[1];
+    if (line !== undefined) return /^\s*(none|no|off|without|silent)\b/i.test(line);
+  }
+  return /\b(?:there is no|has no|no|without)\s+(?:narrat(?:ion|or)|voice(?:[- ]?over)?)\b(?!\s+clon)/i.test(texts[0] ?? "");
+};
+
+// story.json as setup writes it: the template's, with right-to-left for a script that needs it and,
+// for a video with no narrator, "voice": "none" in place of the template's narrator (af_heart).
+export const setupStory = (story, { script = "latin", narrated = true } = {}) => ({
+  ...story,
+  ...(script !== "latin" ? { direction: "rtl" } : {}),
+  ...(narrated ? {} : { voice: "none" }),
+});
+
+export const NO_NARRATOR_NOTE =
+  'The brief or design.md says there is no narrator, so story.json has "voice": "none" instead of the template\'s af_heart. Scene lengths come from the music: node scripts/make-timing.mjs (production.md, "No narration").';
+
+// The weights of a Google font to load: the wanted ones it has, else its first two.
+export const pickWeights = (info, wanted) => {
+  const available = Object.keys(info?.fonts?.normal ?? {});
+  const picked = wanted.filter((w) => available.includes(w));
+  return picked.length ? picked : available.slice(0, 2);
+};
+
+// The theme's font roles grouped by family: heading, body, mono and script often name one font,
+// and that font is loaded once, with every weight its roles want.
+export const uniqueFamilies = (roles) => {
+  const groups = [];
+  for (const role of roles) {
+    const group = groups.find((g) => g.name === role.name);
+    if (!group) groups.push({ name: role.name, roles: [role], weights: [...role.weights], fallback: role.fallback });
+    else {
+      group.roles.push(role);
+      for (const w of role.weights) if (!group.weights.includes(w)) group.weights.push(w);
+      group.fallback ??= role.fallback;
+    }
+  }
+  for (const group of groups) group.weights.sort((a, b) => Number(a) - Number(b));
+  return groups;
+};
+
+// The lines of theme.ts that load the fonts: one import and one load per family, however many
+// roles share it. `family[role]` is how the theme names the font for that role. The lookups come in
+// as arguments (they need the network and the project's packages): googleFont(name) gives
+// { id, info } or null; fontFiles(name) (only with `local`) gives the saved files or null.
+export const buildFontLoads = async (roles, { local = false, script = "latin", scriptName, googleFont, fontFiles }) => {
+  const imports = new Set();
+  const loads = [];
+  const family = {};
+  const ownArabic = [];
+  const notes = [];
+  for (const group of uniqueFamilies(roles)) {
+    const first = group.roles[0];
+    let done = false;
+    if (local) {
+      const files = await fontFiles(group.name);
+      if (files) {
+        imports.add('import { loadFont } from "@remotion/fonts";');
+        imports.add('import { staticFile } from "remotion";');
+        for (const f of files) loads.push(`loadFont({ family: "${group.name}", url: staticFile("${f.file}"), weight: "${f.weight}" });`);
+        for (const role of group.roles) family[role.key] = `'${group.name}'`;
+        done = true;
+      } else notes.push(`Couldn't download "${group.name}" from Google's font repository: loading it from Google Fonts instead.`);
+    }
+    if (done) continue;
+    let g = googleFont(group.name);
+    if (!g && group.fallback) {
+      notes.push(`Font "${group.name}" isn't on Google Fonts: using ${group.fallback}. Load its files with @remotion/fonts in theme.ts.`);
+      g = googleFont(group.fallback);
+    }
+    if (!g) {
+      notes.push(`Font "${group.name}" isn't on Google Fonts${group.roles.some((r) => r.key === "script") ? ": add one with ڕ ڵ ە ۆ ێ for Kurdish (production.md)" : ""}.`);
+      continue;
+    }
+    const cap = first.key[0].toUpperCase() + first.key.slice(1);
+    imports.add(`import { loadFont as load${cap} } from "@remotion/google-fonts/${g.id}";`);
+    const subsets = [];
+    for (const role of group.roles) {
+      const own = subsetsFor(role, g, script);
+      for (const s of own) if (!subsets.includes(s)) subsets.push(s);
+      if (role.key === "script") continue;
+      if (own.includes("arabic")) ownArabic.push(role.key);
+      if (script === "sorani" && lacksSorani(g)) {
+        notes.push(`"${group.name}" isn't on the checked list of fonts with every Sorani letter (production.md), so Kurdish words in ${role.key}Font come from ${scriptName}. For Kurdish in its own font, name one from that list in design.md.`);
+      }
+    }
+    const subsetArg = subsets.length ? `, subsets: [${subsets.map((s) => `"${s}"`).join(", ")}]` : "";
+    loads.push(`const { fontFamily: ${first.key}Family } = load${cap}("normal", { weights: [${pickWeights(g.info, group.weights).map((w) => `"${w}"`).join(", ")}]${subsetArg} });`);
+    for (const role of group.roles) family[role.key] = `\${${first.key}Family}`;
+  }
+  return { imports, loads, family, ownArabic, notes };
+};

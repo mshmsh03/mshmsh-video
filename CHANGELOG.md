@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-21, setup leaves no narrator in a no-voice video, loads each font once, and the empty captions list type-checks
+
+A test build (a 15 s Sorani text-only Reel, no voice) found four things setup or the skill's docs left behind.
+
+- **No narrator in `story.json`.** When `design.md` or `brief.md` says there is no narrator (a `Narration:` or `Voice:` line that says none, the brief's "Voice and language: No narration", or design.md saying "there is no voice"), setup writes `"voice": "none"` in place of the template's `af_heart`, and prints one note saying so. A brief that only lists "No narration" among its options, or says "no voice cloning", is still narrated. The value `"none"` is its own engine (`voice-engines.mjs`): `make-voice.mjs` refuses it without `--draft` and says to run `make-timing.mjs`; `--draft` still writes the silent timings setup needs; `doctor.mjs` no longer calls it a Kokoro voice. `music.start` is untouched (changed earlier today).
+- **Each font family is loaded once in `theme.ts`.** Heading, body, mono and script often name one font; it was loaded once per role (five times in the test build). The loop is now `buildFontLoads` in `setup-lib.mjs`: one import and one load per family, with the weights and letter sets of every role that shares it, and with `--local-fonts` one download per family. The font stack lists a family once.
+- **`"captions": []` type-checks.** TypeScript reads an empty list in `voice.json` as `never[]`, so `c.text` failed in `voice.ts` and `Narration.tsx`. `voice.ts` now writes the caption type out (`VoiceCaption`). `tsc --noEmit` on a scratch copy of the template: 3 errors before, 0 after, also with real captions.
+- **A ban is a default (storyboard-and-gates.md, "Banned by default").** A brief that asks for a banned look in its own words ("old paper and ink" asks for cream paper and a serif) wins; `design.md` says so with the brief's words as the reason, and the rest of that bullet stays banned.
+- SKILL.md and production.md ("No narration") say so.
+- Tests: `.github/tests/leftovers.test.mjs`, 23 tests (the tsc one runs when `LEFTOVERS_NODE_MODULES` points to a project's `node_modules`). 20 of the first 21 failed before the change.
+
 ## 2026-12-21, no two template files whose names differ only in letter case
 
 `assets/template/src/story/` held both `grain.ts` and `Grain.tsx`. Windows and macOS treat those names as one file, and `./grain` can mean either, so type-checking failed on this PC and both builders in the 2026-12-20 test round renamed one by hand.

@@ -107,7 +107,8 @@ if (engine === "gemini") {
   if (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY) ok("Gemini key", "set in this terminal");
   else fail("Gemini key", `${voiceName} needs GEMINI_API_KEY: a free key from https://aistudio.google.com/apikey, set in the terminal, never in a project file`);
 }
-if (voiceName) (engine === "kokoro" ? ok : warn)("Voice licence", licenceOf(voiceName));
+if (engine === "none") ok("Voice", "none: no narrator (scene lengths come from make-timing.mjs)");
+else if (voiceName) (engine === "kokoro" ? ok : warn)("Voice licence", licenceOf(voiceName));
 
 const heygen = WIN ? run("wsl", ["-e", "bash", "-lc", "~/.local/bin/heygen auth status 2>&1"]) : run("heygen", ["auth", "status"]);
 if (process.env.HEYGEN_API_BASE) ok("HeyGen", "the host app provides it (HEYGEN_API_BASE)");
