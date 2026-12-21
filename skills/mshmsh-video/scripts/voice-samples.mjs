@@ -17,11 +17,17 @@
 //   out/voice-samples/NN-<voice>.wav         each voice on its own
 //   out/voice-samples/list.txt               number, voice and what it may be used for
 // A voice that fails (no key, no network) is skipped and reported; the others go on.
+// So is one that crashes the whole program: Pocket, Supertonic and Gemini each speak
+// in a child process of this script, so a segfault there (Supertonic did this next to
+// Kokoro: two copies of onnxruntime in one process) costs that voice only. The skipped
+// voices and why are the last lines of list.txt.
 
-import { execFileSync } from "node:child_process";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { decode, engineOf, kokoroSpeaker, licenceOf, makeSpeaker, normalize, npx, trim, writeWav } from "./voice-engines.mjs";
+import { decode, engineOf, kokoroSpeaker, licenceOf, makeSpeaker, normalize, npx, parseWav, trim, writeWav } from "./voice-engines.mjs";
 import { python } from "./python.mjs";
 
 const GROUPS = {
@@ -46,12 +52,57 @@ const TEXT =
 const options = { lang: option("lang"), style: option("style") };
 const latin = (TEXT.match(/[A-Za-z]/g) ?? []).length > (TEXT.match(/[؀-ۿ]/g) ?? []).length;
 
+// The child: speaks one voice from a job on stdin, saves it as a WAV, and exits.
+// A thrown error is one line on stderr and exit 1; a crash is whatever the engine does.
+if (args[0] === "--speak-one") {
+  try {
+    const job = JSON.parse(readFileSync(0, "utf8"));
+    const audio = await (await makeSpeaker(job.voice, job.options)).speak(job.text, job.speed);
+    writeWav(job.out, audio.samples, audio.sampleRate);
+    process.exit(0);
+  } catch (error) {
+    console.error(error.message.split("\n")[0]);
+    process.exit(1);
+  }
+}
+
 const OUT = "out/voice-samples";
 mkdirSync(OUT, { recursive: true });
 const EDGE_SCRIPT = fileURLToPath(new URL("edge-voice.py", import.meta.url));
 
 const kokoro = kokoroSpeaker();
-const speakers = {};
+
+// How a child that did not finish read in one plain phrase.
+const howItEnded = (run) => {
+  if (run.signal) return `crashed (${run.signal})`;
+  if (run.status > 0x7fffffff) return `crashed (0x${run.status.toString(16).toUpperCase()})`;
+  if (run.status >= 128) return `crashed (exit ${run.status})`;
+  return `exited with code ${run.status}`;
+};
+
+// Pocket, Supertonic and Gemini each speak in their own process, so what they
+// load (sherpa-onnx brings its own onnxruntime, which clashes with Kokoro's) or how
+// they die can't take the other voices down with them.
+const speakApart = (voice, text) => {
+  const dir = mkdtempSync(join(tmpdir(), "voice-sample-"));
+  const out = join(dir, "voice.wav");
+  try {
+    const run = spawnSync(process.execPath, [fileURLToPath(import.meta.url), "--speak-one"], {
+      input: JSON.stringify({ voice, text, speed: SPEED, options, out }),
+      stdio: ["pipe", "inherit", "pipe"],
+      encoding: "utf8",
+    });
+    if (run.stderr) process.stderr.write(run.stderr);
+    if (run.error) throw run.error;
+    if (run.status === 0) return parseWav(readFileSync(out));
+    const last = run.stderr.trim().split(/\r?\n/).pop().slice(0, 200);
+    // Exit 1 is the child's own one-line message; anything else is how it died.
+    throw new Error(run.status === 1 && !run.signal && last ? last : `${howItEnded(run)}${last ? `: ${last}` : ""}`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+};
+
 const speak = async (voice, text) => {
   const engine = engineOf(voice);
   if (engine === "kokoro") return kokoro.speak(text, voice, SPEED);
@@ -67,8 +118,7 @@ const speak = async (voice, text) => {
     return { samples, sampleRate: 24000 };
   }
   if (engine === "raw") throw new Error(`${voice} can't be sampled here: see toolbox.md (Sorani voices) for its demo files`);
-  speakers[voice] ??= await makeSpeaker(voice, options);
-  return speakers[voice].speak(text, SPEED);
+  return speakApart(voice, text);
 };
 
 // Two soft beeps that mark the next voice when the line isn't English.
@@ -86,6 +136,7 @@ const beeps = () => {
 
 const takes = [];
 const list = [];
+const skipped = [];
 for (const voice of VOICES) {
   const n = takes.length + 1;
   const started = Date.now();
@@ -98,7 +149,9 @@ for (const voice of VOICES) {
     list.push(`${n}. ${voice}: ${licenceOf(voice)}`);
     console.log(`${n}. ${voice} (${((Date.now() - started) / 1000).toFixed(1)}s)`);
   } catch (error) {
-    console.log(`skipped ${voice}: ${error.message.split("\n")[0]}`);
+    const line = `skipped ${voice}: ${error.message.split("\n")[0]}`;
+    skipped.push(line);
+    console.log(line);
   }
 }
 if (takes.length === 0) throw new Error("No voice could be sampled: see the messages above.");
@@ -125,5 +178,5 @@ try {
   rmSync(`${OUT}/all.wav`, { force: true });
   combined = `${OUT}/all.mp3`;
 } catch {}
-writeFileSync(`${OUT}/list.txt`, `${list.join("\n")}\n`);
-console.log(`\n${combined}: ${takes.length} voice${takes.length === 1 ? "" : "s"}, ${(all.length / RATE).toFixed(0)}s. The list with what each may be used for: ${OUT}/list.txt`);
+writeFileSync(`${OUT}/list.txt`, `${[...list, ...skipped].join("\n")}\n`);
+console.log(`\n${combined}: ${takes.length} voice${takes.length === 1 ? "" : "s"}, ${(all.length / RATE).toFixed(0)}s${skipped.length ? `, ${skipped.length} skipped` : ""}. The list with what each may be used for: ${OUT}/list.txt`);

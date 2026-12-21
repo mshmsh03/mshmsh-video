@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-21, one voice that crashes no longer loses every sample
+
+`voice-samples.mjs "<line>" --voices kokoro,supertonic` on a Windows PC made the five Kokoro samples, then Supertonic printed "The requested API version [28] is not available, only API versions [1, 21] are supported in this build. Current ORT Version is: 1.21.0" and the whole program died with a segfault (exit 139). `all.mp3` and `list.txt` were never written and the Kokoro samples were lost.
+
+- **Cause, checked:** Kokoro loads its own onnxruntime (1.21) into the process first; sherpa-onnx-node, which needs a newer one, then gets the copy already loaded. Supertonic alone on the same PC works (exit 0, 44.1 kHz). Kokoro then Supertonic in one process crashes the same way.
+- **Pocket, Supertonic and Gemini voices are now spoken in a child process of the same script** (`--speak-one`: the job on stdin, the audio back as a WAV). Each voice gets its own process, so a crash costs that voice only, and Kokoro and sherpa-onnx never share one. Run on this PC: `--voices af_heart,supertonic:F1,supertonic:M1` makes all three and exits 0. Cost: each Supertonic or Pocket voice loads its model again.
+- **A voice that dies is skipped with the reason in one line**, printed and added at the end of `list.txt`: `skipped supertonic:F1: crashed (exit 139): The requested API version [28] is not available`. It reads `crashed (SIGSEGV)` for a signal and `crashed (0xC0000005)` for a Windows access violation. A voice that only throws an error is skipped as before and now appears in `list.txt` too. If every voice fails it still stops with "No voice could be sampled". The numbering has no gap.
+- **Not changed:** `make-voice.mjs` has no such problem: with a `supertonic:` story voice it never loads Kokoro (checked: two scenes, exit 0). `doctor.mjs` gets no warning, since Supertonic works alone. A Kokoro crash would still stop `voice-samples.mjs`, because Kokoro stays in the main process.
+- SKILL.md and toolbox.md say so.
+- Tests: `.github/tests/voicecrash.test.mjs`, 7 tests: the real script in a scratch project with stand-ins for kokoro-js and sherpa-onnx-node and no models (they need ffmpeg and skip without it). 5 of 7 failed before the change (exit 139, nothing written); one skips on Windows (the signal test, which runs on Linux) and one guards what already worked. 11 of 12 wrong versions planted on purpose were caught here; the 12th (naming a signal) can only be caught on Linux, in CI. Not tested: the Gemini route (same code as Pocket and Supertonic, but it needs a key).
+
 ## 2026-12-20, captions you can read over any picture, and right to left that stays right
 
 Words still to come sat at 50% with no outline or backing, the optional scrim was 38% black, one line height served every script, and nothing kept a Latin name or digits from flipping a Sorani line. Measured over a mid-grey frame (#9a9a9a) a word still to come read at 1.65:1 and, over white, the word being said at 3.1:1. Item 3 of the 2026 video research.
