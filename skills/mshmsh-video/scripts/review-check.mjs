@@ -19,7 +19,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
-import { parseDesignText } from "./setup-lib.mjs";
+import { musicStartMissing, musicStartScene, parseDesignText } from "./setup-lib.mjs";
 
 const argv = process.argv.slice(2);
 const flag = (name, fallback) => {
@@ -118,6 +118,9 @@ for (const p of posts.filter((p) => !DESTINATIONS[p])) note("P1", "--post", `${p
 if (!story) note("P0", storyPath, "missing or not valid JSON", "write the script first");
 if (story && !voice) note("P0", voicePath, "missing", "run node scripts/make-voice.mjs (--draft for timings without a voice)");
 
+// Where the music starts: the scene named by music.start, or the first scene when none is.
+const musicStart = story && voice ? musicStartScene(story.music?.start, voice.scenes.map((s) => s.id)) : null;
+
 if (story && voice) {
   const fps = voice.fps;
   const ids = story.scenes.map((s) => s.id).join(",");
@@ -131,6 +134,9 @@ if (story && voice) {
     if (v.captions?.length && shown !== words(s.text).join(" ") && shown !== (s.text ?? "").trim().split(/\s+/).join(" ")) {
       note("P0", `scene ${s.id}`, "the captions don't match story.json's text: the voice is out of date", "run node scripts/make-voice.mjs");
     }
+  }
+  if (musicStart.missing) {
+    note("P1", "story.json", musicStartMissing(musicStart.missing, musicStart.id), `set "music": { "start": "<scene id>" } to start it elsewhere, or leave "start" out to start on the first scene`);
   }
   if (voice.draft) {
     note(video ? "P0" : "P2", "voice.json", "draft timings with a silent voice", "pick the voice by ear, then run make-voice.mjs without --draft");
@@ -659,7 +665,7 @@ if (video) {
             // story.json, this reading came within 1.5 dB of the balance their voice files,
             // music file and story.json planned.
             const duck = Math.min(1, Math.max(0, Number(story.music?.duck ?? 0.6)));
-            const musicFrom = (voice.scenes.find((s) => s.id === story.music?.start)?.startSeconds ?? 0) + 0.5;
+            const musicFrom = (voice.scenes.find((s) => s.id === musicStart.id)?.startSeconds ?? 0) + 0.5;
             const afterMusic = (ranges) => ranges.map(([a, z]) => [Math.max(a, musicFrom), z]).filter(([a, z]) => z - a > 0.3);
             const heard = level(lines);
             const said = level(afterMusic(lines));

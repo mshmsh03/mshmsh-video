@@ -142,3 +142,17 @@ export const subsetsFor = (role, font, script = "latin") => {
   if (role.subset === "latin" && script !== "latin" && has("arabic") && !(script === "sorani" && lacksSorani(font))) subsets.push("arabic");
   return subsets;
 };
+
+// The scene the music bed starts on: story.json's music.start when a scene has that id, otherwise the
+// first scene (frame 0), on purpose. The template's sample says "beginning", and a new storyboard
+// replaces the sample scenes, so the id can name nothing: `missing` then holds it, for sync-story.mjs
+// and review-check.mjs to say so. story/text.ts has the same rule (musicStartId) for the render; the
+// repo's tests check that the two agree.
+export const musicStartScene = (start, ids) => {
+  const found = Boolean(start) && ids.includes(start);
+  return { id: found ? start : ids[0], missing: start && !found ? start : undefined };
+};
+
+// The one line both scripts print for a start that names no scene.
+export const musicStartMissing = (start, id) =>
+  `music.start "${start}" names no scene, so the music starts on the first scene, "${id}"`;
