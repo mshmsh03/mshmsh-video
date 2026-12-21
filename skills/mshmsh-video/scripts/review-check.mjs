@@ -547,6 +547,8 @@ if (video) {
       // in the text colour, the ones after it dimmed), the band the caption sits in, at half size. When
       // one flat colour fills half of it, the colours of the ink (those that make up 8% of the ink or
       // more) are measured against it; under 4.5:1 is a note. A band over footage isn't flat: no note.
+      // When the words sit on a backing box (a pill), only what is inside the box is measured, against
+      // the box's colour: the print border and picture beside and behind it are not words.
       if (voice) {
         const size = (vertical ? 64 : 56) * k;
         const capTop = (vertical ? (platform === "reels" ? 1176 : 1470) : height / width < 0.75 ? 892 : height - 290) * k;
@@ -575,25 +577,75 @@ if (video) {
           for (let i = 0; i < W * H * 3; i += 3) tally(back, ((px[i] >> 3) << 10) | ((px[i + 1] >> 3) << 5) | (px[i + 2] >> 3), px[i], px[i + 1], px[i + 2]);
           const top = [...back.values()].sort((a, b) => b.n - a.n)[0];
           if (top.n < 0.5 * W * H) continue;
-          // The ink is what isn't that colour. A box of its own colour among it (a backing behind the
-          // words) is the background the words are read against instead, and is left out of the ink.
-          const farFrom = (i, c) => Math.abs(px[i] - c[0]) + Math.abs(px[i + 1] - c[1]) + Math.abs(px[i + 2] - c[2]) > 30;
-          const inkBins = (backs) => {
+          // The ink is what isn't that colour. A backing behind the words (a box of its own colour with
+          // the words on it) is the background they are read against instead: the ink is then taken
+          // only from inside the box's extent, a little inset, so that a picture or a print's border
+          // next to or behind the box isn't counted as words. A backing is a colour that fills at
+          // least half of a compact rectangle (not a loose area around a picture) with other
+          // colours, the words, on it. Without one, the old reading stands.
+          const near = (i, c, d) => Math.abs(px[i] - c[0]) + Math.abs(px[i + 1] - c[1]) + Math.abs(px[i + 2] - c[2]) <= d;
+          const farFrom = (i, c) => !near(i, c, 30);
+          const inkBins = (backs, left = 0, right = W - 1, upper = 0, lower = H - 1) => {
             const bins = new Map();
             let n = 0;
-            for (let i = 0; i < W * H * 3; i += 3) {
-              if (!backs.every((c) => farFrom(i, c))) continue;
-              n++;
-              tally(bins, ((px[i] >> 4) << 8) | ((px[i + 1] >> 4) << 4) | (px[i + 2] >> 4), px[i], px[i + 1], px[i + 2]);
+            for (let y = upper; y <= lower; y++) {
+              for (let x = left; x <= right; x++) {
+                const i = (y * W + x) * 3;
+                if (!backs.every((c) => farFrom(i, c))) continue;
+                n++;
+                tally(bins, ((px[i] >> 4) << 8) | ((px[i + 1] >> 4) << 4) | (px[i + 2] >> 4), px[i], px[i + 1], px[i + 2]);
+              }
             }
             return { bins, n };
           };
+          const backing = (flat) => {
+            let best = null;
+            const bins = [...inkBins([flat]).bins.values()].sort((a, b) => b.n - a.n).slice(0, 6);
+            for (const bin of bins) {
+              const c = mean(bin);
+              const rows = new Array(H).fill(0);
+              const cols = new Array(W).fill(0);
+              let count = 0;
+              for (let y = 0; y < H; y++) {
+                for (let x = 0; x < W; x++) {
+                  if (near((y * W + x) * 3, c, 30)) { rows[y]++; cols[x]++; count++; }
+                }
+              }
+              if (count < 0.06 * W * H) continue;
+              // The extent: the rows and columns that hold a real share of the colour, so a stray
+              // speck of it elsewhere doesn't stretch the box.
+              const rowMax = Math.max(...rows);
+              const colMax = Math.max(...cols);
+              const ys = rows.flatMap((v, y) => (v >= 0.25 * rowMax ? [y] : []));
+              const xs = cols.flatMap((v, x) => (v >= 0.25 * colMax ? [x] : []));
+              const [bx0, bx1, by0, by1] = [xs[0], xs.at(-1), ys[0], ys.at(-1)];
+              const area = (bx1 - bx0 + 1) * (by1 - by0 + 1);
+              let inside = 0;
+              for (let y = by0; y <= by1; y++) for (let x = bx0; x <= bx1; x++) if (near((y * W + x) * 3, c, 30)) inside++;
+              if (inside < 0.5 * area) continue;
+              const inset = Math.max(2, Math.round(W * 0.006));
+              const [ix0, ix1, iy0, iy1] = [bx0 + inset, bx1 - inset, by0 + inset, by1 - inset];
+              if (ix1 <= ix0 || iy1 <= iy0) continue;
+              const words = inkBins([flat, c], ix0, ix1, iy0, iy1);
+              if (words.n < 0.03 * (ix1 - ix0 + 1) * (iy1 - iy0 + 1)) continue;
+              if (!best || count > best.count) best = { count, c, ix0, ix1, iy0, iy1 };
+            }
+            return best;
+          };
           let against = mean(top);
           let ink = inkBins([against]);
-          const box = [...ink.bins.values()].sort((a, b) => b.n - a.n)[0];
-          if (box && box.n >= 0.2 * W * H) {
-            against = mean(box);
-            ink = inkBins([mean(top), against]);
+          const pill = backing(against);
+          if (pill) {
+            against = pill.c;
+            ink = inkBins([against], pill.ix0, pill.ix1, pill.iy0, pill.iy1);
+          } else {
+            // No compact box (the box's colour is also the frame around a picture, say): the biggest
+            // other colour, when it fills a fifth of the band, is taken as the backing, over the whole band.
+            const box = [...ink.bins.values()].sort((a, b) => b.n - a.n)[0];
+            if (box && box.n >= 0.2 * W * H) {
+              against = mean(box);
+              ink = inkBins([mean(top), against]);
+            }
           }
           if (ink.n < 150) continue;
           const worst = Math.min(...[...ink.bins.values()].filter((b) => b.n >= 0.08 * ink.n).map((b) => ratioOf(mean(b), against)));
