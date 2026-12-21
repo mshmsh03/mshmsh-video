@@ -160,7 +160,10 @@ if (!pkg) {
   // story.json against voice.json
   const voice = readJson("src/story/voice.json");
   if (!story) fail("story.json", "missing or not valid JSON");
-  else if (!voice) fail("voice.json", "missing: node scripts/make-voice.mjs --draft (estimated timings) or without --draft (the voice)");
+  else if (!voice) {
+    if (story.voice === "none") fail("voice.json", "missing: no narrator, so node scripts/make-timing.mjs (needs \"bpm\" or \"every\" and a whole number of \"beats\" on every scene in story.json)");
+    else fail("voice.json", "missing: node scripts/make-voice.mjs --draft (estimated timings) or without --draft (the voice)");
+  }
   else {
     const same = story.scenes.map((s) => s.id).join(",") === voice.scenes.map((s) => s.id).join(",");
     const staleText = story.scenes.filter((s) => {

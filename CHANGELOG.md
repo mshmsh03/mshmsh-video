@@ -10,6 +10,17 @@ A test build (a 15 s Sorani text-only Reel, five 3 s scenes with 0.5 s transitio
 - storyboard-and-gates.md, review.md, production.md and toolbox.md say so.
 - Tests: `.github/tests/sheets.test.mjs`, 14 tests (a made-up s2 voice.json, a hard cut, a missing `overlap` field, a file with no transitions, a one-scene video; no rendering). 11 of the first 12 failed before the change and 1 guards the no-transition output; the last two (`overlapFrames`, `stills.mjs review --list` run for real in a scratch folder) were added after the first wrong versions showed gaps. 21 wrong versions planted by hand: 21 caught (the first 17 caught 15; the misses were an untested first-scene branch and a stills.mjs that overrode the list).
 
+## 2026-12-21, setup for a video with no narrator: no voice step, the music's timing instead
+
+A test build (a 15 s Sorani text-only Reel, no narrator) showed that setup wrote `"voice": "none"` and then still ran `make-voice.mjs --draft`: it left silent `public/voice/*.wav` files, and its "Next:" line said "pick the voice by ear".
+
+- **`setup-project.mjs` for a story with no narrator** (`"voice": "none"`, from `noNarrator`) does not run `make-voice.mjs` and writes no voice files. It runs `make-timing.mjs` only when `story.json` already has `bpm` (or `every`) and a whole number of `beats` on every scene, the two things make-timing needs. Otherwise it writes nothing and adds a note saying what to do. The "Next:" line names the music and `make-timing.mjs`, with no voice in it.
+- **A narrated video behaves exactly as before:** `make-voice.mjs --draft` and the same two "Next:" lines.
+- The decision is `setupTiming()` in `setup-lib.mjs`, so the tests run it without the network. If make-timing stops on a no-narrator story, setup now says so in a note instead of stopping.
+- `doctor.mjs`: a no-narrator project with no `voice.json` is sent to `make-timing.mjs`, not `make-voice.mjs --draft`.
+- production.md ("Project setup", "No narration"), toolbox.md, SKILL.md and the header of `setup-project.mjs` say so.
+- Tests: `.github/tests/nvsetup.test.mjs`, 11 tests (the plan for no-narrator and narrated stories, a grid with a scene missing beats, the Next lines word for word, a text check that setup-project uses the function after the storyboard sync, the docs, doctor). All 10 tests the file had at the time failed before the change. 15 wrong versions were planted by hand: 13 caught at first; the 2 misses were loose text checks (the narrated flag inverted in setup-project, the Next line altered after the plan) and are now caught, so 15 of 15.
+
 ## 2026-12-21, the HyperFrames path: review-check reads a HyperFrames render, the sound gets mastered, free-sfx takes `--out`
 
 A test build (a 20 s café menu a non-coder edits himself, made the HyperFrames way) found four places where the skill sends non-coders to HyperFrames and then assumes Remotion.
