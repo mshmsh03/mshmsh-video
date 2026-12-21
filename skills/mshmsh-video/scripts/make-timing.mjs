@@ -2,31 +2,59 @@
 // (production.md, "No narration: the music is the clock"). Run from the
 // project root:
 //
-//   node scripts/make-timing.mjs [--story src/story/story.json] [--out src/story/timing.json]
+//   node scripts/make-timing.mjs [--story src/story/story.json] [--out src/story/voice.json]
+//     [--every <seconds>]
 //
-// story.json needs "bpm" (from `hf beats`), and a whole number of "beats" per
-// scene; "fps" and "transitionFrames" default to 30 and 15. Trim the music so
-// one of its beats falls on frame 0. Each scene starts exactly on its beat:
-// every frame is computed from the beat's index, never by adding rounded
-// beats, which drifts. It writes the same shape make-voice.mjs writes, with no
-// voice, so `stills.mjs <id> review --voice <out>` works, and it warns when a
-// scene is too short to read its "text" (0.5 s + 0.3 s a word).
+// story.json needs a whole number of "beats" per scene and a grid: "bpm" (from
+// `hf beats`), or, when `hf beats` finds no beat (calm piano, pads), a phrase
+// length: --every 4 on the command line, or "every": 4 in story.json (used
+// when there is no "bpm"). It is the seconds one phrase lasts, and a phrase is
+// 4 beats (a bar), so 4.0 s is 60 BPM. --every wins over a "bpm" in story.json.
+// "fps" and "transitionFrames" default to 30 and 15. Trim the music so one of
+// its beats falls on frame 0. Each scene starts exactly on its beat: every
+// frame is computed from the beat's index, never by adding rounded beats,
+// which drifts.
+//
+// It writes the same shape make-voice.mjs writes, with no voice, to
+// src/story/voice.json: the file the template (story/voice.ts), review-check
+// and stills.mjs already read, so the render sees these scene lengths with
+// nothing to wire by hand. It won't overwrite a voice.json that holds a real
+// voice (write elsewhere with --out). It warns when a scene is too short to
+// read its "text" (0.5 s + 0.3 s a word).
 
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 
 const arg = (name, fallback) => {
   const i = process.argv.indexOf(`--${name}`);
   return i > 0 ? process.argv[i + 1] : fallback;
 };
 const storyPath = arg("story", "src/story/story.json");
-const outPath = arg("out", "src/story/timing.json");
+const outPath = arg("out", "src/story/voice.json");
 
 const story = JSON.parse(readFileSync(storyPath, "utf8"));
 const fps = story.fps ?? 30;
 const transitionFrames = story.transitionFrames ?? 15;
-if (!(story.bpm > 0)) throw new Error(`${storyPath} needs "bpm" (hf beats <track> --json)`);
-const framesPerBeat = (fps * 60) / story.bpm;
+// The grid: --every, else bpm, else the story's "every".
+const everyGiven = arg("every", story.bpm > 0 ? undefined : story.every);
+const every = everyGiven === undefined ? undefined : Number(everyGiven);
+if (every !== undefined && !(every > 0)) throw new Error(`"every" is the seconds one phrase lasts, like --every 4 (got ${JSON.stringify(everyGiven)})`);
+if (every === undefined && !(story.bpm > 0)) {
+  throw new Error(`${storyPath} needs "bpm" (hf beats <track> --json), or, when hf beats finds no beat, a phrase length: --every 4 (seconds a phrase lasts)`);
+}
+const bpm = every === undefined ? story.bpm : Number((240 / every).toFixed(4));
+const framesPerBeat = (fps * 60) / bpm;
 const frameAt = (beat) => Math.round(beat * framesPerBeat);
+
+// Only its own earlier file or a draft is replaced, never a voice that was made.
+if (!process.argv.includes("--out") && existsSync(outPath)) {
+  let old = null;
+  try {
+    old = JSON.parse(readFileSync(outPath, "utf8"));
+  } catch {}
+  if (old && !old.draft && old.scenes?.some((s) => s.voiceSeconds > 0)) {
+    throw new Error(`${outPath} holds a real voice (make-voice.mjs wrote it). Write the timing elsewhere with --out <file>, or delete that file first.`);
+  }
+}
 
 let beat = 0;
 const scenes = story.scenes.map((scene, i) => {
@@ -60,5 +88,5 @@ const scenes = story.scenes.map((scene, i) => {
 });
 
 const totalFrames = frameAt(beat);
-writeFileSync(outPath, `${JSON.stringify({ fps, transitionFrames, bpm: story.bpm, totalFrames, scenes }, null, 2)}\n`);
+writeFileSync(outPath, `${JSON.stringify({ fps, transitionFrames, bpm, totalFrames, scenes }, null, 2)}\n`);
 console.log(`${scenes.length} scenes, ${beat} beats, ${(totalFrames / fps).toFixed(2)}s = ${totalFrames} frames -> ${outPath}`);
