@@ -199,6 +199,17 @@ export const musicStartScene = (start, ids) => {
 export const musicStartMissing = (start, id) =>
   `music.start "${start}" names no scene, so the music starts on the first scene, "${id}"`;
 
+// The graphics setting in a project's remotion.config.ts, for stills.mjs: { gl: "angle" }, {} when the file
+// sets none, and { inCode: true } when it picks one in code, which only Remotion's own command can work out.
+export const glFromConfig = (text) => {
+  const code = text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
+  const calls = [...code.matchAll(/\bsetChromiumOpenGlRenderer\s*\(\s*([^)]*?)\s*,?\s*\)/g)].map((m) => m[1]);
+  if (!calls.length) return {};
+  const names = new Set(calls.map((c) => c.match(/^(["'`])([\w-]+)\1(?:\s+as\s+const)?$/)?.[2]));
+  const [gl] = names;
+  return names.size === 1 && gl ? { gl } : { inCode: true };
+};
+
 // How voice.json stores a scene: `startSeconds` is where it begins, `durationInFrames` is its whole length,
 // and its last `overlap` frames are shared with the next scene's transition (make-voice.mjs, make-timing.mjs).
 // So the next scene starts durationInFrames - (the next scene's overlap) frames after this one, and that is

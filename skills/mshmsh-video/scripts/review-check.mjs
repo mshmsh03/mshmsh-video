@@ -94,6 +94,11 @@ const posts = postFlag !== null
 // which is mostly watched small, in a portrait feed (layout.ts has the same rule).
 const minText = Math.ceil(height / width < 0.75 ? 0.026 * width : 28 * k);
 const vertical = height / width > 1.5;
+// The top of the captions: the project's own layout.ts says it, and without one these are the template's numbers.
+const layoutText = existsSync("src/layout.ts") ? readFileSync("src/layout.ts", "utf8") : "";
+const [, reelsTop, tallTop] = layoutText.match(/captionTop = \(reels \? (\d+) : (\d+)\)/) ?? [null, 1176, 1470];
+const wideTop = layoutText.match(/captionTop: (\d+) \* k/)?.[1] ?? 892;
+const captionTop = vertical ? (platform === "reels" ? reelsTop : tallTop) * k : height / width < 0.75 ? wideTop * k : height - 290 * k;
 
 // --- Script and timings ---------------------------------------------------
 const story = readJson(storyPath);
@@ -524,7 +529,7 @@ if (video) {
       if (voice) {
         const W = 160;
         const H = Math.round((W * height) / width / 2) * 2;
-        const bandBottom = Math.floor(H * ((vertical ? (platform === "reels" ? 1176 : 1470) : height / width < 0.75 ? 892 : height - 290) * k - 10 * k) / height);
+        const bandBottom = Math.floor((H * (captionTop - 10 * k)) / height);
         const coverageAt = (t) => {
           const r = spawnSync("ffmpeg", ["-v", "error", "-ss", t.toFixed(3), "-i", video, "-frames:v", "1", "-vf", `scale=${W}:${H}`, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], { maxBuffer: 16 * 1024 * 1024 });
           const px = r.stdout;
@@ -567,112 +572,110 @@ if (video) {
         }
       }
 
-      // Caption contrast: at the middle word of each narrated scene (that word lit, the ones before it
+      // Caption contrast: at a word near the middle of each narrated scene (that word lit, the ones before it
       // in the text colour, the ones after it dimmed), the band the caption sits in, at half size. When
-      // one flat colour fills half of it, the colours of the ink (those that make up 8% of the ink or
+      // one flat colour fills half of it, the colours of the words (those that make up 8% of their ink or
       // more) are measured against it; under 4.5:1 is a note. A band over footage isn't flat: no note.
-      // When the words sit on a backing box (a pill), only what is inside the box is measured, against
-      // the box's colour: the print border and picture beside and behind it are not words.
+      // When the words sit on a box (Narration's backing, a pill), only what is inside the box is measured,
+      // against the box's colour: the picture beside and behind it isn't words.
       if (voice) {
         const size = (vertical ? 64 : 56) * k;
-        const capTop = (vertical ? (platform === "reels" ? 1176 : 1470) : height / width < 0.75 ? 892 : height - 290) * k;
-        const y0 = Math.max(0, Math.round(capTop - 0.6 * size));
+        const y0 = Math.max(0, Math.round(captionTop - 0.6 * size));
         const bandH = Math.min(height - y0, Math.round(3.2 * size)) & ~1;
         const W = Math.min(540, width);
         const H = Math.round((W * bandH) / width / 2) * 2;
+        const line = (size * W) / width; // the caption's size, in this small copy
         const lin = (v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
         const lumOf = (c) => 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]);
         const ratioOf = (a, b) => (Math.max(lumOf(a), lumOf(b)) + 0.05) / (Math.min(lumOf(a), lumOf(b)) + 0.05);
-        const mean = (bin) => [bin.r / bin.n, bin.g / bin.n, bin.b / bin.n];
-        const tally = (bins, key, r, g, b) => {
-          const bin = bins.get(key) ?? { n: 0, r: 0, g: 0, b: 0 };
-          bin.n++; bin.r += r; bin.g += g; bin.b += b;
-          bins.set(key, bin);
-        };
+        const everywhere = Array.from({ length: W * H }, (_, p) => p);
         for (const s of voice.scenes) {
           const words = s.captions ?? [];
           if (unbuilt.has(s.id) || words.length < 3) continue;
-          const t = s.startSeconds + s.voiceFrom / voice.fps + words[Math.floor(words.length / 2)].startMs / 1000 + 0.1;
+          // Halfway through the word: a page of captions fades in over 80 ms and leaves 80 ms before the next
+          // one, so a word shorter than 240 ms can be over before there is a frame to read.
+          const half = Math.floor(words.length / 2);
+          const nearest = [...words].sort((a, b) => Math.abs(words.indexOf(a) - half) - Math.abs(words.indexOf(b) - half));
+          const word = nearest.find((w) => w.endMs - w.startMs >= 240) ?? words[half];
+          const t = s.startSeconds + s.voiceFrom / voice.fps + (word.startMs + word.endMs) / 2000;
           if (t >= duration) continue;
           const r = spawnSync("ffmpeg", ["-v", "error", "-ss", t.toFixed(3), "-i", video, "-frames:v", "1", "-vf", `crop=iw:${bandH}:0:${y0},scale=${W}:${H}`, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], { maxBuffer: 16 * 1024 * 1024 });
           const px = r.stdout;
           if (!px || px.length < W * H * 3) continue;
-          const back = new Map();
-          for (let i = 0; i < W * H * 3; i += 3) tally(back, ((px[i] >> 3) << 10) | ((px[i + 1] >> 3) << 5) | (px[i + 2] >> 3), px[i], px[i + 1], px[i + 2]);
-          const top = [...back.values()].sort((a, b) => b.n - a.n)[0];
-          if (top.n < 0.5 * W * H) continue;
-          // The ink is what isn't that colour. A backing behind the words (a box of its own colour with
-          // the words on it) is the background they are read against instead: the ink is then taken
-          // only from inside the box's extent, a little inset, so that a picture or a print's border
-          // next to or behind the box isn't counted as words. A backing is a colour that fills at
-          // least half of a compact rectangle (not a loose area around a picture) with other
-          // colours, the words, on it. Without one, the old reading stands.
-          const near = (i, c, d) => Math.abs(px[i] - c[0]) + Math.abs(px[i + 1] - c[1]) + Math.abs(px[i + 2] - c[2]) <= d;
-          const farFrom = (i, c) => !near(i, c, 30);
-          const inkBins = (backs, left = 0, right = W - 1, upper = 0, lower = H - 1) => {
+          const far = (p, c) => Math.abs(px[p * 3] - c[0]) + Math.abs(px[p * 3 + 1] - c[1]) + Math.abs(px[p * 3 + 2] - c[2]);
+          const near = (p, c) => far(p, c) <= 30;
+          // The colours of some pixels, the most common first: how many there are, and their mean.
+          const coloursOf = (pixels, shift) => {
             const bins = new Map();
-            let n = 0;
-            for (let y = upper; y <= lower; y++) {
-              for (let x = left; x <= right; x++) {
-                const i = (y * W + x) * 3;
-                if (!backs.every((c) => farFrom(i, c))) continue;
-                n++;
-                tally(bins, ((px[i] >> 4) << 8) | ((px[i + 1] >> 4) << 4) | (px[i + 2] >> 4), px[i], px[i + 1], px[i + 2]);
-              }
+            for (const p of pixels) {
+              const [r, g, b] = px.subarray(p * 3, p * 3 + 3);
+              const key = ((r >> shift) << 16) | ((g >> shift) << 8) | (b >> shift);
+              const bin = bins.get(key) ?? { n: 0, sum: [0, 0, 0] };
+              bin.n++; bin.sum[0] += r; bin.sum[1] += g; bin.sum[2] += b;
+              bins.set(key, bin);
             }
-            return { bins, n };
+            return [...bins.values()].sort((a, b) => b.n - a.n).map(({ n, sum }) => ({ n, c: sum.map((v) => v / n) }));
           };
-          const backing = (flat) => {
-            let best = null;
-            const bins = [...inkBins([flat]).bins.values()].sort((a, b) => b.n - a.n).slice(0, 6);
-            for (const bin of bins) {
-              const c = mean(bin);
-              const rows = new Array(H).fill(0);
-              const cols = new Array(W).fill(0);
-              let count = 0;
-              for (let y = 0; y < H; y++) {
-                for (let x = 0; x < W; x++) {
-                  if (near((y * W + x) * 3, c, 30)) { rows[y]++; cols[x]++; count++; }
+          const [flat] = coloursOf(everywhere, 3);
+          if (flat.n < 0.5 * W * H) continue;
+          // Pixels that touch each other and for which `is` says yes make a shape. It keeps the first and last x
+          // of each row, so a box round two lines of different length keeps its step.
+          const shapesOf = (is) => {
+            const done = new Uint8Array(W * H);
+            const shapes = [];
+            for (const from of everywhere) {
+              if (done[from] || !is(from)) continue;
+              const all = [from], left = new Array(H).fill(W), right = new Array(H).fill(-1);
+              done[from] = 1;
+              for (let i = 0; i < all.length; i++) {
+                const p = all[i], x = p % W, y = (p - x) / W;
+                left[y] = Math.min(left[y], x);
+                right[y] = Math.max(right[y], x);
+                for (const q of [x > 0 ? p - 1 : -1, x < W - 1 ? p + 1 : -1, p - W, p + W]) {
+                  if (q < 0 || q >= W * H || done[q] || !is(q)) continue;
+                  done[q] = 1;
+                  all.push(q);
                 }
               }
-              if (count < 0.06 * W * H) continue;
-              // The extent: the rows and columns that hold a real share of the colour, so a stray
-              // speck of it elsewhere doesn't stretch the box.
-              const rowMax = Math.max(...rows);
-              const colMax = Math.max(...cols);
-              const ys = rows.flatMap((v, y) => (v >= 0.25 * rowMax ? [y] : []));
-              const xs = cols.flatMap((v, x) => (v >= 0.25 * colMax ? [x] : []));
-              const [bx0, bx1, by0, by1] = [xs[0], xs.at(-1), ys[0], ys.at(-1)];
-              const area = (bx1 - bx0 + 1) * (by1 - by0 + 1);
-              let inside = 0;
-              for (let y = by0; y <= by1; y++) for (let x = bx0; x <= bx1; x++) if (near((y * W + x) * 3, c, 30)) inside++;
-              if (inside < 0.5 * area) continue;
-              const inset = Math.max(2, Math.round(W * 0.006));
-              const [ix0, ix1, iy0, iy1] = [bx0 + inset, bx1 - inset, by0 + inset, by1 - inset];
-              if (ix1 <= ix0 || iy1 <= iy0) continue;
-              const words = inkBins([flat, c], ix0, ix1, iy0, iy1);
-              if (words.n < 0.03 * (ix1 - ix0 + 1) * (iy1 - iy0 + 1)) continue;
-              if (!best || count > best.count) best = { count, c, ix0, ix1, iy0, iy1 };
+              const rows = right.flatMap((v, y) => (v >= 0 ? [y] : []));
+              shapes.push({ all, left, right, rows, x0: Math.min(...left), x1: Math.max(...right) });
             }
-            return best;
+            return shapes;
           };
-          let against = mean(top);
-          let ink = inkBins([against]);
-          const pill = backing(against);
-          if (pill) {
-            against = pill.c;
-            ink = inkBins([against], pill.ix0, pill.ix1, pill.iy0, pill.iy1);
-          } else {
-            // No compact box (the box's colour is also the frame around a picture, say): the biggest
-            // other colour, when it fills a fifth of the band, is taken as the backing, over the whole band.
-            const box = [...ink.bins.values()].sort((a, b) => b.n - a.n)[0];
-            if (box && box.n >= 0.2 * W * H) {
-              against = mean(box);
-              ink = inkBins([mean(top), against]);
-            }
-          }
-          if (ink.n < 150) continue;
-          const worst = Math.min(...[...ink.bins.values()].filter((b) => b.n >= 0.08 * ink.n).map((b) => ratioOf(mean(b), against)));
+          // The words on a colour: shapes the size of letters (dots, a texture, a shadow and the edge of a picture
+          // are other sizes). Their colours are read in the middle of the strokes: a pixel with a stronger one
+          // beside it is a letter's soft edge.
+          const wordsOn = (c, inside) => {
+            const letters = shapesOf((p) => !near(p, c) && inside(p % W, Math.floor(p / W))).filter((s) => s.rows.length >= 0.2 * line && s.rows.length <= 1.6 * line && s.x1 - s.x0 <= 7 * line);
+            const all = letters.flatMap((s) => s.all);
+            const middle = all.filter((p) => ![p - 1, p + 1, p - W, p + W].some((q) => q >= 0 && q < W * H && far(q, c) > far(p, c) + 12));
+            return { n: all.length, y: all.reduce((sum, p) => sum + Math.floor(p / W), 0) / all.length, inks: coloursOf(middle, 4).filter((ink) => ink.n >= 0.08 * middle.length) };
+          };
+          // A box is a shape of one colour, taller than a line of the caption (a letter isn't), wider than one (the
+          // edge of a phone isn't) and filled with its colour but for the words on it. Its rim can have a shade of
+          // its own.
+          const inset = Math.max(2, Math.round(W * 0.006));
+          const boxOf = ({ all, left, right, rows, x0, x1 }, c) => {
+            if (rows.length < 1.1 * line || x1 - x0 < 1.5 * line) return null;
+            if (rows.length === H && x0 === 0 && x1 === W - 1) return null; // the background itself
+            const area = rows.reduce((sum, y) => sum + right[y] - left[y] + 1, 0);
+            if (all.length < 0.35 * area) return null;
+            const words = wordsOn(c, (x, y) => y >= rows[0] + inset && y <= rows.at(-1) - inset && x >= left[y] + inset && x <= right[y] - inset);
+            return words.n < 0.03 * area ? null : { c, area, words, x0, x1, y0: rows[0], y1: rows.at(-1) };
+          };
+          // The common colours can each be a shade off a box's own, which is the most common one in its shape.
+          const common = coloursOf(everywhere.filter((p) => !near(p, flat.c)), 4);
+          const own = [flat, ...common.slice(0, 12)].flatMap(({ c }) => shapesOf((p) => near(p, c))).filter((s) => s.rows.length >= 0.6 * line).map((s) => coloursOf(s.all, 3)[0].c);
+          const found = [...new Map(own.map((c) => [String(c.map(Math.round)), c])).values()].flatMap((c) => shapesOf((p) => near(p, c)).map((s) => boxOf(s, c))).filter(Boolean);
+          // Where two boxes lie over each other (a caption's box on a light sign) the smaller one holds the
+          // words; of two side by side, the one whose words are nearer the caption's first line is taken.
+          const shared = (a, b) => Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) + 1) * Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) + 1);
+          const boxes = [];
+          for (const b of found.sort((a, b) => a.area - b.area)) if (!boxes.some((a) => shared(a, b) > 0.5 * a.area)) boxes.push(b);
+          const off = (b) => Math.abs(b.words.y - 1.2 * line);
+          // Without a box: the words on the flat colour, from the caption's first line down.
+          const [{ c: against, words: read }] = [...boxes.sort((a, b) => off(a) - off(b)), { c: flat.c, words: wordsOn(flat.c, (x, y) => y >= 0.5 * line) }];
+          const worst = Math.min(...read.inks.map((ink) => ratioOf(ink.c, against)));
           if (worst < 4.5) note("P1", `scene ${s.id}, caption`, `the caption reads at ${worst.toFixed(1)}:1 against what is behind it (4.5:1 is the least)`, "keep Narration's backing on (scrim), or darken or lighten what is behind the words", t);
         }
       }

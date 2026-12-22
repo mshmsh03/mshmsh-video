@@ -28,13 +28,17 @@
 // --browser-executable <path> (or REMOTION_BROWSER_EXECUTABLE) uses a Chrome
 // already on the machine; so does a machine where Remotion can't download its
 // own (find-browser.mjs).
+//
+// 3D scenes, maps and effects need WebGL. The setting comes from
+// remotion.config.ts (Config.setChromiumOpenGlRenderer("angle")), or from
+// --gl angle.
 
 import { execFileSync, execSync } from "node:child_process";
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { cpus } from "node:os";
 import { dirname, resolve } from "node:path";
 import { pickBrowser } from "./find-browser.mjs";
-import { overlapFrames, reviewFrames } from "./setup-lib.mjs";
+import { glFromConfig, overlapFrames, reviewFrames } from "./setup-lib.mjs";
 
 // npx is a .cmd on Windows, which Node only runs through a shell: pass one
 // quoted command string there instead of an argument list.
@@ -53,6 +57,7 @@ const takeFlag = (name) => {
 };
 const voicePath = takeFlag("voice") ?? "src/story/voice.json";
 const browserFlag = takeFlag("browser-executable");
+const glFlag = takeFlag("gl");
 const full = argv.includes("--full");
 const listOnly = argv.includes("--list");
 // --list renders nothing, so it looks for no browser.
@@ -129,13 +134,18 @@ const bundleDir = "out/stills-bundle";
 rmSync(bundleDir, { recursive: true, force: true });
 npx(["remotion", "bundle", `--out-dir=${bundleDir}`], { stdio: ["ignore", "ignore", "inherit"] });
 
+// Remotion's own command reads remotion.config.ts; the renderer below has to be told what it says.
+const configFile = ["remotion.config.ts", "remotion.config.js"].find((file) => existsSync(file));
+const asked = glFlag ? { gl: glFlag } : configFile ? glFromConfig(readFileSync(configFile, "utf8")) : {};
+const chromiumOptions = asked.gl ? { gl: asked.gl } : {};
+
 const started = Date.now();
 const renderAllInProcess = async () => {
   const { openBrowser, selectComposition, renderStill } = await import("@remotion/renderer");
   const serveUrl = resolve(bundleDir);
-  const browser = await openBrowser("chrome", { browserExecutable, logLevel: "error" });
+  const browser = await openBrowser("chrome", { browserExecutable, chromiumOptions, logLevel: "error" });
   try {
-    const comp = await selectComposition({ serveUrl, id: composition, puppeteerInstance: browser, browserExecutable, logLevel: "error" });
+    const comp = await selectComposition({ serveUrl, id: composition, puppeteerInstance: browser, browserExecutable, chromiumOptions, logLevel: "error" });
     const queue = [...jobs];
     const worker = async () => {
       while (queue.length) {
@@ -144,7 +154,7 @@ const renderAllInProcess = async () => {
           console.log(`skipped ${label}: frame ${frame} is outside 0-${comp.durationInFrames - 1}`);
           continue;
         }
-        await renderStill({ composition: comp, serveUrl, output, frame, scale, puppeteerInstance: browser, browserExecutable, overwrite: true, logLevel: "error" });
+        await renderStill({ composition: comp, serveUrl, output, frame, scale, puppeteerInstance: browser, browserExecutable, chromiumOptions, overwrite: true, logLevel: "error" });
         console.log(`${output}  ${label}  (frame ${frame})`);
       }
     };
@@ -158,16 +168,22 @@ const renderAllWithCli = () => {
   for (const [label, frame, output, scale] of jobs) {
     const args = ["remotion", "still", bundleDir, composition, output, `--frame=${frame}`, `--scale=${scale}`];
     if (browserExecutable) args.push(`--browser-executable=${browserExecutable}`);
+    if (glFlag) args.push(`--gl=${glFlag}`);
     npx(args, { stdio: ["ignore", "ignore", "inherit"] });
     console.log(`${output}  ${label}  (frame ${frame})`);
   }
 };
 
-try {
-  await renderAllInProcess();
-} catch (error) {
-  console.log(`In-process render failed (${String(error.message ?? error).split("\n")[0]}); rendering one frame at a time.`);
+if (asked.inCode) {
+  console.log(`${configFile} picks the graphics setting in code, which only Remotion's own command can read; rendering one frame at a time with it. --gl angle is faster.`);
   renderAllWithCli();
+} else {
+  try {
+    await renderAllInProcess();
+  } catch (error) {
+    console.log(`In-process render failed (${String(error.message ?? error).split("\n")[0]}); rendering one frame at a time.`);
+    renderAllWithCli();
+  }
 }
 console.log(`${jobs.length} frames in ${((Date.now() - started) / 1000).toFixed(1)} s`);
 

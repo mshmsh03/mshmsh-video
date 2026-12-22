@@ -309,6 +309,6 @@ Free sources: a still rendered from the MapLibre scene above (credit "© OpenStr
 ## Rendering and checking a map scene
 
 - **Flags:** WebGL maps need `--gl=angle` and one tab at a time: `node scripts/render.mjs -- --gl=angle --concurrency=1` (render.mjs passes everything after `--` to `remotion render`). To make the Studio and every CLI render use ANGLE without the flag, add `Config.setChromiumOpenGlRenderer("angle");` to `remotion.config.ts` (look-effects.md, "Turning on WebGL for renders").
-- **Stills for a check:** `stills.mjs` renders three frames at once without ANGLE, so for map scenes use `npx remotion still <CompositionId> out/stills/map.png --frame=<n> --gl=angle`.
+- **Stills for a check:** `stills.mjs` renders three frames at once, and a live map wants one tab at a time, so for map scenes use `npx remotion still <CompositionId> out/stills/map.png --frame=<n> --gl=angle`.
 - **Look for:** shimmer in the imagery or terrain while the camera moves (switch to a fixed plate; don't pass it off as a preview glitch), soft tiles, missing layers, the credit line, and that labels and pins sit inside the safe area at every format.
 - **Network:** live maps load tiles (and MapLibre its worker) during the render. A render without internet gives grey or blank frames.
