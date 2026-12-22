@@ -27,6 +27,9 @@
 //   (`python -m pip install faster-whisper`), align-words.py aligns them to the
 //   voice instead, Sorani as Persian; "align": false in story.json skips it,
 //   "alignModel": "base" takes the smaller model.
+// - Captions show `text` and the voice says `say`. Where the two differ in word
+//   count ("57.6", said "fifty seven point six"), each word on screen takes the
+//   time of the words said for it (setup-lib.mjs, matchWords).
 //
 // - Draft (--draft): no voice at all. Each line's length is estimated from its
 //   words and the WAVs are silent, so the Studio preview and the scenes can be
@@ -48,6 +51,7 @@ import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "no
 import { fileURLToPath } from "node:url";
 import { decode, engineOf, kokoroSpeaker, makeSpeaker, normalize, speechRange, trim, voiceLang, writeWav } from "./voice-engines.mjs";
 import { python } from "./python.mjs";
+import { shownTimes } from "./setup-lib.mjs";
 
 // The cleaner and the transcriber load only for a recorded voice.
 const tools = async () => ({ ...(await import("./clean-voice.mjs")), ...(await import("./transcribe.mjs")) });
@@ -297,17 +301,26 @@ const edgeSpeak = (text, voice, speed, out) => {
   return JSON.parse(words);
 };
 
+// The captions: the words on screen, given the [start, end] of the words said.
+const captionsAt = (shown, said, times) =>
+  shownTimes(shown, said, times).map(([start, end], k) => ({
+    text: (k === 0 ? "" : " ") + shown[k],
+    startMs: Math.round(start * 1000),
+    endMs: Math.round(end * 1000),
+    timestampMs: Math.round(((start + end) / 2) * 1000),
+    confidence: null,
+  }));
+
 // Edge reports each word without its punctuation. Finds those words in the
 // spoken line and gives their times to the script's own words, so captions keep
 // the punctuation that breaks them into phrases. `shift` is the silence trimmed
-// off the start. Returns null when `say` and `text` differ in word count.
+// off the start.
 // Edge starts a word that follows a pause inside the silence, 120 to 160 ms
 // before it is heard (measured 2026-10-21), so such a word starts where the
 // sound comes back.
 const edgeCaptions = (text, spoken, words, shift, pauses) => {
   const shown = text.trim().split(/\s+/);
   const said = spoken.trim().split(/\s+/);
-  if (shown.length !== said.length) return null;
   const ranges = [];
   let pos = 0;
   for (const word of said) {
@@ -326,21 +339,14 @@ const edgeCaptions = (text, spoken, words, shift, pauses) => {
   }
   // A word Edge didn't report (a lone dash, an emoji) shows as the one before ends.
   let previousEnd = 0;
-  const captions = shown.map((word, k) => {
-    let start = times[k] ? Math.max(0, times[k].start - shift) : previousEnd;
+  const heard = times.map((time) => {
+    let start = time ? Math.max(0, time.start - shift) : previousEnd;
     const pause = pauses.find((p) => start >= p.start - 0.02 && start < p.end);
-    if (times[k] && pause) start = pause.end;
-    const end = times[k] ? Math.max(start, times[k].end - shift) : previousEnd;
-    previousEnd = end;
-    return {
-      text: (k === 0 ? "" : " ") + word,
-      startMs: Math.round(start * 1000),
-      endMs: Math.round(end * 1000),
-      timestampMs: Math.round(((start + end) / 2) * 1000),
-      confidence: null,
-    };
+    if (time && pause) start = pause.end;
+    previousEnd = time ? Math.max(start, time.end - shift) : previousEnd;
+    return [start, previousEnd];
   });
-  return { captions, matched: `${times.filter(Boolean).length}/${said.length} words timed by Edge` };
+  return { captions: captionsAt(shown, said, heard), matched: `${times.filter(Boolean).length}/${said.length} words timed by Edge` };
 };
 
 // Kokoro loads only when a scene really has to be spoken (kokoro-js, or the
@@ -470,9 +476,8 @@ for (const [index, scene] of story.scenes.entries()) {
   const voiceSeconds = samples.length / sr;
   // Kokoro, Pocket, Supertonic, Gemini and the Sorani voices give no word
   // times, so they're estimated from the pauses (and aligned to the voice
-  // below, when faster-whisper is installed); so are Edge's when `say` and
-  // `text` differ in word count. A draft has no pauses, so its words are
-  // spread by length.
+  // below, when faster-whisper is installed). A draft has no pauses, so its
+  // words are spread by length.
   const fromTranscript = heard?.length ? (await tools()).alignToScript(scene.text, heard, voiceSeconds) : null;
   const timed = edgeTimed ?? fromTranscript ?? timeWords(scene.text, DRAFT ? [] : findPauses(samples, sr), voiceSeconds, spoken);
   const { captions } = timed;
@@ -499,21 +504,14 @@ for (const [index, scene] of story.scenes.entries()) {
 // Words timed from the pauses are a guess: align-words.py (Whisper through
 // faster-whisper) aligns them to the voice, in one run for every such scene so
 // the model loads once. A scene reused from the last run is aligned from its
-// WAV, not spoken again. Captions show `text` and the voice said `say`, so a
-// scene where the two differ in word count keeps the pauses.
+// WAV, not spoken again. It aligns the words said (`say`), and the captions
+// (`text`) take their times from those.
 const definitionOf = (id) => story.scenes.find((s) => s.id === id);
-const wordCount = (text) => text.trim().split(/\s+/).length;
 // A voice.json from before scenes recorded how they were timed: as they would be now.
 const wasTimedBy = (scene) =>
   scene.timedBy ??
   (EDGE ? "edge" : HUMAN && story.transcribe !== false && ENGLISH(definitionOf(scene.id).text) ? "transcript" : "pauses");
-const toAlign =
-  story.align === false
-    ? []
-    : scenes.filter((scene) => {
-        const definition = definitionOf(scene.id);
-        return wasTimedBy(scene) === "pauses" && wordCount(definition.say ?? definition.text) === wordCount(definition.text);
-      });
+const toAlign = story.align === false ? [] : scenes.filter((scene) => wasTimedBy(scene) === "pauses");
 if (toAlign.length) {
   const model = story.alignModel ?? "small";
   let aligned = null;
@@ -549,18 +547,10 @@ if (toAlign.length) {
       console.log(`${scene.id}: words timed from the pauses (${result.skipped})`);
       continue;
     }
-    const shown = definitionOf(scene.id).text.trim().split(/\s+/);
-    if (result.words.length !== shown.length) continue;
-    scene.captions = shown.map((word, k) => {
-      const [start, end] = result.words[k];
-      return {
-        text: (k === 0 ? "" : " ") + word,
-        startMs: Math.round(start * 1000),
-        endMs: Math.round(end * 1000),
-        timestampMs: Math.round(((start + end) / 2) * 1000),
-        confidence: null,
-      };
-    });
+    const { text, say } = definitionOf(scene.id);
+    const [shown, said] = [text, say ?? text].map((line) => line.trim().split(/\s+/));
+    if (result.words.length !== said.length) continue;
+    scene.captions = captionsAt(shown, said, result.words);
     scene.timedBy = "aligned";
     console.log(`${scene.id}: ${shown.length} words aligned to the voice (Whisper ${model}, language ${result.as})`);
   }

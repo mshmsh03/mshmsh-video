@@ -36,7 +36,7 @@ import { createRequire } from "node:module";
 import { basename, dirname, extname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { writeSfx } from "./make-sfx.mjs";
-import { buildFontLoads, missingChoices, monoFor, moveScaffoldIn, NO_NARRATOR_NOTE, noNarrator, parseDesignText, scaffoldClash, scaffoldGit, setupStory, setupTiming, themeChoices } from "./setup-lib.mjs";
+import { buildFontLoads, formatOf, missingChoices, monoFor, moveScaffoldIn, NO_NARRATOR_NOTE, noNarrator, parseDesignText, scaffoldClash, scaffoldGit, setupStory, setupTiming, themeChoices } from "./setup-lib.mjs";
 
 const SKILL = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const TEMPLATE = join(SKILL, "assets", "template", "src");
@@ -464,7 +464,8 @@ if (!existsSync(join(DIR, "src", "story", "voice.json"))) {
 }
 
 log(`\nProject ready: ${DIR}`);
-log(`Format ${FORMAT} (${WIDTH}x${HEIGHT}), platform ${PLATFORM}, script ${SCRIPT}${chosenScriptFont ? ` (font: ${chosenScriptFont})` : ""}${brand ? `, brand ${brand.name ?? BRAND_PATH}` : ""}`);
+const script = copied.includes("theme.ts") || has("script") ? `, script ${SCRIPT}${chosenScriptFont ? ` (font: ${chosenScriptFont})` : ""}` : "";
+log(`Format ${formatOf(readFileSync(join(DIR, "src", "Root.tsx"), "utf8"), SIZES)}${script}${brand ? `, brand ${brand.name ?? BRAND_PATH}` : ""}`);
 if (copied.length) log(`Wrote: ${copied.join(", ")}`);
 if (kept.length) log(`Kept as they were: ${kept.join(", ")}${UPDATE ? "" : " (--update replaces shared components, with a backup)"}`);
 for (const n of notes) log(`Note: ${n}`);

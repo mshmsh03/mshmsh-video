@@ -40,7 +40,7 @@ const fenced = (lang) => [...doc.matchAll(new RegExp("```" + lang + "\\n([\\s\\S
 
 const scratch = (t) => {
   const dir = mkdtempSync(join(tmpdir(), "mshmsh-video-hfguide-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   return dir;
 };
 const hasBash = spawnSync("bash", ["-c", "echo ok"]).status === 0;

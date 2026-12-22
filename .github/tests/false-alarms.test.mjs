@@ -20,7 +20,7 @@ const skip = !hasFfmpeg && "no ffmpeg";
 
 const scratch = (t) => {
   const dir = mkdtempSync(join(tmpdir(), "mshmsh-video-alarms-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   return dir;
 };
 const put = (root, path, text) => {
@@ -33,13 +33,13 @@ const review = (dir, ...args) => {
 };
 
 // A project whose voice.json holds exactly the captions given: [text, startMs, endMs] per word.
-const withWords = (t, words) => {
+const withWords = (t, words, say) => {
   const dir = scratch(t);
   const fps = 30;
   const last = words[words.length - 1][2];
   const frames = Math.round((last / 1000 + 2) * fps);
   put(dir, "src/Root.tsx", "<Composition id=\"StoryVideo\" width={1080} height={1920} />\n");
-  put(dir, "src/story/story.json", JSON.stringify({ voice: "edge:en-US-AriaNeural", scenes: [{ id: "one", text: words.map((w) => w[0]).join(" ") }] }));
+  put(dir, "src/story/story.json", JSON.stringify({ voice: "edge:en-US-AriaNeural", scenes: [{ id: "one", text: words.map((w) => w[0]).join(" "), say }] }));
   put(dir, "src/story/voice.json", JSON.stringify({
     fps, transitionFrames: 0, totalFrames: frames,
     scenes: [{
@@ -61,8 +61,33 @@ test("numbers are allowed the time they are spoken in: 'three hundred and ten' i
   }
 });
 
+test("so are letters said one by one, and a web address with its dot and slash", (t) => {
+  for (const [word, held] of [["GPT-6.3", 1680], ["5.6?", 1780], ["PHP2Shell:", 1900], ["HTTPS,", 1300], ["ﷺ", 1800], ["cafes.example/stats", 1820]]) {
+    const out = review(withWords(t, sentence(word, held)));
+    assert.deepEqual(spans(out), [], `${word} held ${held} ms was flagged:\n${out}`);
+  }
+});
+
+test("a year the voice spells out in seven words has their time: Kurdish doesn't read it in pairs", (t) => {
+  const say = "ساڵی هەزار و نۆسەد و نەوەد و سێ دەستی پێ کرد.";
+  const line = (held) => [["ساڵی", 0, 300], ["1993", 300, 300 + held], ["دەستی", 300 + held, 600 + held], ["پێ", 600 + held, 800 + held], ["کرد.", 800 + held, 1200 + held]];
+  assert.deepEqual(spans(review(withWords(t, line(2400), say))), []);
+  assert.equal(spans(review(withWords(t, line(4200), say))).length, 1);
+  // The Arabic comma gives a number the same little more as the Latin one.
+  assert.deepEqual(spans(review(withWords(t, sentence("٣١٠،", 2200)))), []);
+});
+
+test("a talk of 1200 words in one scene doesn't keep the check waiting: without a `say` there is nothing to match", (t) => {
+  const talk = Array.from({ length: 1200 }, (_, i) => [`word${i % 23}`, i * 300, i * 300 + 280]);
+  talk[1199] = ["late", 1199 * 300, 1199 * 300 + 2500];
+  const started = Date.now();
+  const notes = spans(review(withWords(t, talk)));
+  assert.ok(Date.now() - started < 15000, `${((Date.now() - started) / 1000).toFixed(0)} s`);
+  assert.equal(notes.length, 1, "and it still sees the word that is held too long");
+});
+
 test("a number held far longer than it takes to say is still flagged, and so is a plain word held over a second", (t) => {
-  for (const [word, held] of [["310", 2400], ["1968,", 2400], ["65.", 2000], ["7", 1600], ["Erbil,", 1100], ["bread", 1150], ["café.", 1300]]) {
+  for (const [word, held] of [["GPT-6.3", 3400], ["5.6?", 2200], ["cafes.example/stats", 2600], ["I'm", 1100], ["o'clock,", 1150], ["310", 2400], ["1968,", 2400], ["65.", 2000], ["7", 1600], ["Erbil,", 1100], ["bread", 1150], ["café.", 1300]]) {
     const out = review(withWords(t, sentence(word, held)));
     assert.equal(spans(out).length, 1, `${word} held ${held} ms was not flagged:\n${out}`);
   }

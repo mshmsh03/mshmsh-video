@@ -11,7 +11,7 @@ Adapted from HeyGen's HyperFrames `review.md` and its `check` warnings (Apache-2
    | Check | Fails when | Measured by review-check |
    | --- | --- | --- |
    | Line unread | a line meant to be read is on screen for less than 0.5 s + 0.3 s a word (the last line: under 2 s) | the ending's hold; titles by hand |
-   | Dead stretch | more than 3 s with nothing new on screen | on the render (frozen picture) |
+   | Dead stretch | more than 3 s with nothing new on screen, or 4 s with nothing but the captions changing | on the render (frozen picture, measured with the captions and above them) |
    | Text too small | text meant to be read under 2.6% of the frame's short side (28 px at 1080 wide), or of the width on a landscape video (50 px at 1920) | every literal `fontSize` in the code and every size default of a component |
    | Stripes in a gradient | 5 or more bands side by side, each 60 px or wider at 1080, in nine frames compressed the way the apps compress an upload (x264 crf 23) | the rendered file |
    | Screen too small to read | a page in a `<Laptop>` or `<Phone>` whose 16 px text ends up under that floor, after a zoom written as a number | the frame's `width` and any `scale` around it |

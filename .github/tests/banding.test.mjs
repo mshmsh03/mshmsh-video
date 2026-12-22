@@ -20,7 +20,7 @@ const skip = !hasFfmpeg && "no ffmpeg";
 
 const project = (t, width, height) => {
   const dir = mkdtempSync(join(tmpdir(), "mshmsh-video-band-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   mkdirSync(join(dir, "src"), { recursive: true });
   mkdirSync(join(dir, "out"), { recursive: true });
   writeFileSync(join(dir, "src", "Root.tsx"), `<Composition id="StoryVideo" width={${width}} height={${height}} />\n`);

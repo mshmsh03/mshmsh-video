@@ -19,7 +19,7 @@ const skip = !hasFfmpeg && "no ffmpeg";
 // A project whose Root.tsx says the layout ("reels", "whatsapp", ...), with a silent test render.
 const project = (t, platform) => {
   const dir = mkdtempSync(join(tmpdir(), "mshmsh-video-export-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   mkdirSync(join(dir, "src"), { recursive: true });
   mkdirSync(join(dir, "out"), { recursive: true });
   writeFileSync(join(dir, "src", "Root.tsx"), `<Composition id="StoryVideo" width={1080} height={1920} defaultProps={{ platform: "${platform}" as const }} />\n`);

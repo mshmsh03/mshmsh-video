@@ -20,7 +20,7 @@ const git = (cwd, ...args) => execFileSync("git", ["-c", "commit.gpgsign=false",
 
 const scratch = (t) => {
   const dir = mkdtempSync(join(tmpdir(), "mshmsh-video-nogit-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   return dir;
 };
 const put = (root, path, text) => {

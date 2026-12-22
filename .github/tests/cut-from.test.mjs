@@ -18,7 +18,7 @@ const SCRIPT = fileURLToPath(new URL("../../skills/mshmsh-video/scripts/cut-from
 // A small narrated project: four scenes, a fade into b and d, a cut into c.
 const project = (t) => {
   const root = mkdtempSync(join(tmpdir(), "mshmsh-video-cut-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   mkdirSync(join(root, "src/story/scenes"), { recursive: true });
   const scene = (id, enter) => ({ id, text: `Line ${id}.`, enter });
   writeFileSync(

@@ -25,7 +25,7 @@ const SKILL = "skills/mshmsh-video";
 const read = (path) => readFileSync(join(SKILL, path), "utf8").replace(/\r\n/g, "\n");
 const scratch = (t) => {
   const dir = mkdtempSync(join(tmpdir(), "mshmsh-video-leftovers-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   return dir;
 };
 

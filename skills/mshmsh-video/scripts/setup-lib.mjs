@@ -210,6 +210,102 @@ export const glFromConfig = (text) => {
   return names.size === 1 && gl ? { gl } : { inCode: true };
 };
 
+// How many words a token is spoken as: "310" is "three hundred and ten" (4), "1968" is read in pairs, "nineteen
+// sixty-eight" (3), "3.5" is "three point five", "PHP" is said letter by letter (3), a web address with its dots and
+// slashes, and ﷺ is four words. Any other run of letters is one.
+const below100 = (n) => (n < 20 || n % 10 === 0 ? 1 : 2);
+const countWords = (n) => {
+  if (n < 100) return n === 0 ? 1 : below100(n);
+  if (n < 1000) return below100(Math.floor(n / 100)) + 1 + (n % 100 ? 1 + below100(n % 100) : 0);
+  if (n < 1e6) return countWords(Math.floor(n / 1000)) + 1 + (n % 1000 ? (n % 1000 < 100 ? 1 : 0) + countWords(n % 1000) : 0);
+  return String(n).length;
+};
+const SPOKEN = /\d+(?:,\d{3})*(?:\.\d+)?|\p{Lu}{2,5}(?![\p{L}\p{M}])|[\p{L}\p{M}\u200C'’]+|[$€£%]|(?<=\p{L})[./@](?=\p{L})|(?<=\d)[-–:/](?=\d)/gu;
+export const spokenWords = (token) => {
+  const text = token.normalize("NFKD").replace(/[\u0660-\u0669]/g, (d) => d.charCodeAt(0) - 0x660).replace(/[\u06F0-\u06F9]/g, (d) => d.charCodeAt(0) - 0x6f0);
+  let spoken = 0;
+  for (const part of text.match(SPOKEN) ?? []) {
+    if (!/^\d/.test(part)) {
+      spoken += /^\p{Lu}{2,5}$/u.test(part) ? part.length : 1;
+      continue;
+    }
+    const [whole, decimals] = part.replace(/,/g, "").split(".");
+    const year = /^(1[0-9]|20)\d\d$/.test(whole) && !/00$/.test(whole);
+    spoken += year ? below100(Number(whole.slice(0, 2))) + (Number(whole.slice(2)) < 10 ? 2 : below100(Number(whole.slice(2)))) : countWords(Number(whole));
+    if (decimals) spoken += 1 + decimals.length;
+  }
+  return Math.max(1, spoken);
+};
+
+// What src/Root.tsx says the video is, for setup's closing line: a project that was already there keeps its own
+// size and platform, whatever --format would give a new one.
+export const formatOf = (root, sizes) => {
+  const [width, height] = ["width", "height"].map((name) => Number(root.match(new RegExp(`${name}=\\{(\\d+)\\}`))?.[1]));
+  if (!width || !height) return "as in src/Root.tsx";
+  const name = Object.keys(sizes).find((f) => sizes[f][0] === width && sizes[f][1] === height);
+  const platform = root.match(/platform:\s*"(\w+)"/)?.[1];
+  return `${name ? `${name} (${width}x${height})` : `${width}x${height}`}${platform ? `, platform ${platform}` : ""}`;
+};
+
+// Which words of what is said (`say`) each word on screen (`text`) stands for: "57.6" is one word on screen and
+// four in the voice. Returns [first, last] in `said` for each word of `shown`, or null for one nobody says (a dash,
+// an emoji). It is the cheapest way through both lines: a word they share costs nothing, any other pairing costs
+// more the further it is from the words that number takes to say, and so does a clause that ends inside it.
+export const matchWords = (shown, said) => {
+  const bare = (word) => word.normalize("NFKD").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+  const [a, b] = [shown.map(bare), said.map(bare)];
+  const takes = shown.map(spokenWords);
+  const clauses = [0]; // how many clauses have ended before each word said
+  for (const word of said) clauses.push(clauses.at(-1) + (/[.,:;?!،؛؟]["'”’)»]*$/.test(word) ? 1 : 0));
+  // `count` words said for one on screen.
+  const cost = (i, j, count) =>
+    count === 1 && a[i] === b[j] ? 0 : 1 + 0.5 * Math.abs(count - takes[i]) + clauses[j + count - 1] - clauses[j];
+  const best = Array.from({ length: shown.length + 1 }, () => new Array(said.length + 1).fill(Infinity));
+  const step = best.map((row) => row.map(() => null));
+  best[0][0] = 0;
+  const reach = (i, j, c, from) => {
+    if (c < best[i][j]) [best[i][j], step[i][j]] = [c, from];
+  };
+  for (let i = 0; i <= shown.length; i++) {
+    for (let j = 0; j <= said.length; j++) {
+      const so = best[i][j];
+      if (i < shown.length) {
+        for (let n = 1; a[i] && j + n <= said.length; n++) reach(i + 1, j + n, so + cost(i, j, n), [1, n]);
+        reach(i + 1, j, so + 3, [1, 0]); // on screen, not said
+      }
+      if (j === said.length) continue;
+      for (let n = 2, joined = a[i]; joined && a[i + n - 1] && joined.length < b[j].length; n++) {
+        joined += a[i + n - 1];
+        if (joined === b[j]) reach(i + n, j + 1, so, [n, 1]); // "Wi Fi", said as WiFi
+      }
+      reach(i, j + 1, so + (b[j] ? 1 : 0), [0, 1]); // said, not on screen
+    }
+  }
+  const match = shown.map(() => null);
+  for (let i = shown.length, j = said.length; i || j; ) {
+    const [m, n] = step[i][j];
+    if (n) for (let k = i - m; k < i; k++) match[k] = [j - n, j - 1];
+    i -= m;
+    j -= n;
+  }
+  return match;
+};
+
+// The times of the words on screen, from the times of the words said ([start, end] each). A word nobody says shows
+// as the one before it ends, and words said as one share its time.
+export const shownTimes = (shown, said, times) => {
+  const match = matchWords(shown, said);
+  let last = 0;
+  return match.map((m, i) => {
+    if (!m) return [last, last];
+    const same = match.flatMap((x, k) => (x && x[0] === m[0] ? [k] : []));
+    const [start, end] = [times[m[0]][0], times[m[1]][1]];
+    const at = (k) => (k === same.length ? end : start + ((end - start) * k) / same.length);
+    last = at(same.indexOf(i) + 1);
+    return [at(same.indexOf(i)), last];
+  });
+};
+
 // How voice.json stores a scene: `startSeconds` is where it begins, `durationInFrames` is its whole length,
 // and its last `overlap` frames are shared with the next scene's transition (make-voice.mjs, make-timing.mjs).
 // So the next scene starts durationInFrames - (the next scene's overlap) frames after this one, and that is

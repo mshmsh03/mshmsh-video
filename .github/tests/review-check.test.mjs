@@ -18,7 +18,7 @@ const hasFfmpeg = spawnSync("ffmpeg", ["-version"]).status === 0 && spawnSync("f
 
 const scratch = (t) => {
   const dir = mkdtempSync(join(tmpdir(), "mshmsh-video-review-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   return dir;
 };
 const put = (root, path, text) => {
@@ -134,6 +134,54 @@ test("a render that flashes more than 3 times a second gets a note, a steady one
   // The note, not the file name: "8 flashes in one second (WCAG 2.3.1 allows 3)".
   assert.match(review(dir, flashing), /\d+ flashes in one second/);
   assert.doesNotMatch(review(dir, steady), /flashes in one second/);
+});
+
+// A 108x192 film in scenes of 8 s: a card on a flat ground, and where the captions go (from y 147) a line. `card` is how
+// far the card has moved and `line` how long the line is, L seconds into the scene.
+const TALKING = "20+12*mod(floor(L*3),6)"; // another length three times a second
+const standing = (t, scenes, { story = {}, files = {}, text = "Six words are said right here.", y = 150 } = {}) => {
+  const dir = project(t, scenes.map(({ id }) => ({ id, text, seconds: 5.5 })));
+  put(dir, "src/story/story.json", JSON.stringify({ ...JSON.parse(readFileSync(join(dir, "src/story/story.json"), "utf8")), ...story }));
+  for (const [path, content] of Object.entries(files)) put(dir, path, content);
+  const pick = (what) => scenes.reduceRight((rest, s, i) => {
+    const now = `(${s[what].replace(/L/g, `(T-${8 * i})`)})`;
+    return rest ? `if(lt(T,${8 * (i + 1)}),${now},${rest})` : now;
+  }, "");
+  const lum = `60+60*between(X-${pick("card")},20,60)*between(Y,40,100)+100*between(Y,${y},${y + 10})*lt(X,${pick("line")})`.replace(/,/g, "\\,");
+  const film = make(dir, "film.mp4", ["-f", "lavfi", "-i", `color=c=gray:s=108x192:r=10:d=${8 * scenes.length}`, "-vf", `geq=lum='${lum}':cb=128:cr=128`, "-pix_fmt", "yuv420p", "-c:v", "libx264"]);
+  return review(dir, film);
+};
+const stillNotes = (out) => out.split("\n").filter((l) => /hardly changes|nothing changes/.test(l));
+
+test("a picture that stands still while only the captions change gets a note; a short hold and a slow move don't", { skip: !hasFfmpeg && "no ffmpeg" }, (t) => {
+  const out = standing(t, [
+    { id: "parked", card: "6*max(0,L-5.5)", line: TALKING },
+    { id: "short", card: "6*min(2,L)+6*max(0,L-5.5)", line: TALKING }, // still for 3.5 s: time to read a card
+    { id: "slow", card: "2*L", line: TALKING }, // 2% of the width a second
+    { id: "frozen", card: "6*max(0,L-5)", line: `if(lt(L,5),40,${TALKING})` }, // the captions stand still too
+    { id: "blank", card: "6*max(0,L-3.4)", line: `if(lt(L,3.4),40,${TALKING})` },
+  ]);
+  const notes = stillNotes(out);
+  assert.match(notes.find((l) => /parked/.test(l)) ?? out, /P1 t=0\.0s · scene parked · the picture hardly changes for 5\.[5-7] s[^\n]*captions/);
+  assert.match(notes.find((l) => /frozen/.test(l)) ?? out, /P1 t=24\.0s · scene frozen · the picture hardly changes for 5\.[0-2] s/);
+  assert.match(notes.find((l) => /nothing changes/.test(l)) ?? out, /P1 t=32\.0s · picture · nothing changes on screen for 3\.[345] s/);
+  assert.equal(notes.length, 3, `one note a stretch, and none for the short hold or the slow move:\n${notes.join("\n")}`);
+});
+
+test("Kurdish and Arabic captions start higher, so the picture above them ends higher too", { skip: !hasFfmpeg && "no ffmpeg" }, (t) => {
+  const scenes = [{ id: "one", card: "6*max(0,L-6)", line: TALKING }];
+  const files = { "src/layout.ts": readFileSync(join(template, "layout.ts"), "utf8") };
+  // On this small film they start at y 139, an English one's at 147.
+  assert.equal(stillNotes(standing(t, scenes, { files, text: "شەش وشە لێرەدا دەوترێن، هەموو ڕۆژێک.", y: 140 })).length, 1);
+  assert.deepEqual(stillNotes(standing(t, scenes, { files, y: 140 })), [], "with an English caption that is still the picture");
+});
+
+test("where no captions are shown, what moves at the bottom is the picture", { skip: !hasFfmpeg && "no ffmpeg" }, (t) => {
+  const scenes = [{ id: "one", card: "6*max(0,L-6)", line: TALKING }];
+  assert.equal(stillNotes(standing(t, scenes)).length, 1);
+  assert.deepEqual(stillNotes(standing(t, scenes, { story: { captions: false } })), []);
+  const theme = 'export const captionStyle: "karaoke" | "phrase" | "none" = "none";\n';
+  assert.deepEqual(stillNotes(standing(t, scenes, { files: { "src/theme.ts": theme } })), []);
 });
 
 test("a render tagged full range or BT.601 gets a note about its colour, a BT.709 one doesn't", { skip: !hasFfmpeg && "no ffmpeg" }, (t) => {

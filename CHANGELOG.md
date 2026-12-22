@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-12-22, numbers timed to the voice, a failed still tried again, and pictures that stand still behind their captions
+
+The same 3D film, made a second time, found four things.
+
+- **A line with a number in it was left on guessed timing.** make-voice aligned a scene to the voice only when `say` and `text` had the same number of words, and "57.6" is one word on screen and four in the voice. Now each word on screen takes the time of the words said for it (`matchWords` in `setup-lib.mjs`): numbers, years, prices, `PHP`, «٢٢ی», a web address, ﷺ; a dash or an emoji nobody says takes none. All six number lines of that film had been timed from the pauses. Of its words that follow a pause, 9 in 10 used to start within 380 ms of the sound, and now within 30 ms. In a Kurdish film the number line was up to 0.44 s late. An Edge voice's numbers take Edge's own times the same way. The next make-voice run aligns such a scene from its WAV, without speaking it again.
+- The 61 lines of that kind in the finished videos here (English and Kurdish) were paired and read one by one: 59 were right the first time, and the other two after a fix.
+- **The word before a pause ran on into the silence**, by up to 0.45 s. `align-words.py` now ends it where the sound stops, as it already started the next one where the sound comes back.
+- **`stills.mjs` started the whole set again when one still failed.** Now and then a page misses one of its files ("Failed to fetch"), and then every frame was rendered again with a browser of its own: 5 minutes for a review set that takes 37 s. A frame that fails is now tried again in the same browser, and only one that fails twice goes to Remotion's own command. When the first frames all fail it is the browser, and the rest aren't tried in it. In 199 stills of that film two failed to load a font; both were drawn the second time, and the set took 85 s.
+- **`review-check.mjs` missed a picture that stands still while the captions change.** It measured the whole frame, and captions change all the time. It now also measures the picture above them (Kurdish and Arabic captions start higher, so it ends higher there), and more than 4 s with hardly a change is a P1 with the scene's name. On 16 finished videos that gave 16 new notes, in six of them. The least clear one was looked at: its card does stand still. One older note became one of these.
+- **"One word spans N s" noted words that really take that long.** Timed to the voice, "GPT-6.3" lasts 1.7 s. The check now counts letters said one by one and a web address's dots and slashes, takes a number's words from the voice's own line (1993 is three in English and seven in Kurdish), and allows half a second a word, as measured.
+- **`setup-project.mjs --update` said "Format 9:16 (1080x1920), platform reels" for every project.** It now says what the project's own `Root.tsx` has.
+- production.md, toolbox.md, review.md, story-and-comedy.md and SKILL.md say so.
+- Tests: 39 new ones in five files (`align-words`, `stills-gl`, `review-check`, `false-alarms`, `brief-defaults`), with stand-ins for the renderer, the aligner and Edge, and small films made by ffmpeg; 38 tests, new or changed, fail on the old code. One old test asked for the fault itself (a line with a number keeps the pause timing) and was turned round. Wrong versions planted by hand: the first round caught 45 of 58. Four rules of the word matching changed nothing on the 79 real lines with a `say` of their own, so they were taken out; the other gaps got a test. In the end 55 of 56 are caught; the last is a cost that works the same at any high value. Two of the new tests hold a talk of 400 and of 1200 words in one scene: this change's own first version kept the review check waiting 56 s on such a scene, and now it takes 0.3 s.
+- The tests' clean-up tries again when Windows still holds a folder: on a busy PC one run in four of the doctor's test failed for that alone.
+
 ## 2026-12-22, stills of 3D scenes with the right graphics, and captions read by their letters
 
 A real video (a 106 s landscape 3D film) found two things in the review step.
