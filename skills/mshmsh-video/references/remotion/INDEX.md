@@ -37,7 +37,7 @@ Screen recordings of a real site or app: `../screen-demo.md`.
 This skill's own files (SKILL.md, production.md, motion.md, music.md, the scripts and the template) are tested on the author's Windows PC, so they win for anything they cover. Remotion's general advice says otherwise in these places, on purpose:
 
 - **Browser:** `render.mjs` and `stills.mjs` switch to the installed Chrome or Edge when Remotion can't download its own. Keep that.
-- **Stills:** use `stills.mjs`, not `render --frames`, once scenes have audio (production.md, "Pitfalls"). Exception: map, Cesium, effects and 3D scenes need WebGL, so use `npx remotion still ... --gl=angle` for those, and render with `node scripts/render.mjs -- --gl=angle --concurrency=1`.
+- **Stills:** use `stills.mjs`, not `render --frames`, once scenes have audio (production.md, "Pitfalls"). It uses the graphics setting in `remotion.config.ts` (the next point), or `--gl angle`, so it works for 3D and effects too. Exception: live maps and Cesium need one browser tab at a time, so use `npx remotion still ... --gl=angle` for those, and render with `node scripts/render.mjs -- --gl=angle --concurrency=1`.
 - **WebGL:** effects, light leaks, `<HtmlInCanvas>` in WebGL mode, 3D and maps need `Config.setChromiumOpenGlRenderer("angle")` in `remotion.config.ts`. The template doesn't set it; add it the first time a project uses one of them.
 - **Captions:** this pipeline keeps captions in JSON (`voice.json`, `transcribe.mjs`, `cut-silence.mjs`), so they aren't editable in Studio's caption editor. `captions.md` covers Studio-editable captions for when the person wants that.
 - **Transcription:** `scripts/transcribe.mjs` runs on the CPU. `@remotion/whisper-webgpu` needs a GPU this PC doesn't have.

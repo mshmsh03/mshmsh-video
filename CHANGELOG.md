@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-22, stills of 3D scenes with the right graphics, and captions read by their letters
+
+A real video (a 106 s landscape 3D film) found two things in the review step.
+
+- **`stills.mjs` didn't turn on the graphics setting 3D scenes need.** Remotion's own command reads `remotion.config.ts`; `@remotion/renderer`, which stills.mjs calls to keep one browser open, doesn't, so `Config.setChromiumOpenGlRenderer("angle")` never reached the browser. On this PC the stills still came out, wrong and slowly: a dark bar in a corner that isn't in the film, all 57 review frames different from the ones made with the setting on (31 of them clearly), and 121 s for the set. Now stills.mjs reads the setting from `remotion.config.ts` (or `.js`) and passes it to the browser, the composition and every still, and `--gl angle` sets it by hand. The two frames compared are identical to Remotion's own, and the set takes 32 s. A setting picked in code can't be read from outside, so such a project is rendered by Remotion's own command, one frame at a time, and the run says so. A project that sets nothing is rendered as before.
+- **`review-check.mjs` noted four readable captions at 1.2:1 to 2.1:1.** On the frames they are white on a dark box, 12:1. The box of a short caption was too small to be taken for one, so the road, a light platform or a panel of nearly the box's colour was measured instead. The check now looks for the box at any size, and for shapes the size of letters inside it; a texture, a shadow, the edge of a phone, a sign beside the caption and a line of print above it aren't words.
+- **Two more causes of the same false note**, found by running the old and the new check on 15 finished videos. It read the caption while a page was fading in: it now reads halfway through a word that lasts 0.24 s or more. And it looked where today's template puts captions: it now takes the place from the project's own `layout.ts`, because an older template had another number.
+- On those 15 videos the old check gave 21 caption notes and the new one gives 7, all in one video, for words that are really too dim (grey on near black, 2.5:1). Every other line of the 15 reports is the same.
+- INDEX.md, maps.md, 3d.md and toolbox.md say when stills.mjs is enough for WebGL (3D and effects) and when it isn't (live maps, which need one tab at a time).
+- Tests: `.github/tests/stills-gl.test.mjs`, 8 tests with a stand-in renderer, 7 of them failed before the change; `.github/tests/capedge.test.mjs` has 10 new ones, 8 of them failed before. 39 wrong versions planted by hand, all caught in the end. The first round caught 17 of 28: some of the rest were rules that changed nothing on the 15 videos, so they were taken out, and the others got a test.
+
 ## 2026-12-21, scene seconds without the overlap, and review sheets that start at frame 0
 
 A test build (a 15 s Sorani text-only Reel, five 3 s scenes with 0.5 s transitions) found two things in the helpers.

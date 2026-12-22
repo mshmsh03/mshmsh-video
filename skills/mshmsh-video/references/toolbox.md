@@ -200,7 +200,7 @@ The HeyGen CLI is Linux and macOS only. On Windows, install it inside WSL and ru
 
 ## Verification tools
 
-- **Stills:** `scripts/stills.mjs` bundles once and renders frames by number, by scene end (`end:<scene>`) or by word (`<word>@<scene>+<seconds>`) to `out/stills/`. Don't use `remotion render --frames` for this: it fails with `EINVAL` once the composition has scene audio.
+- **Stills:** `scripts/stills.mjs` bundles once and renders frames by number, by scene end (`end:<scene>`) or by word (`<word>@<scene>+<seconds>`) to `out/stills/`. 3D scenes and effects come out as in the video when `remotion.config.ts` sets the graphics (`Config.setChromiumOpenGlRenderer("angle")`), or with `--gl angle`. Don't use `remotion render --frames` for this: it fails with `EINVAL` once the composition has scene audio.
 - **Audio:** `scripts/check-audio.mjs` measures speech against the music bed, clipping, and spot windows (`--at 1.2-1.9`). Aim for speech near -20 dBFS and the bed 8 to 12 dB under it.
 - **ffmpeg:** the full build is installed (9.0.2, `winget install Gyan.FFmpeg`, 2026-10-21; open a new shell after installing so `ffmpeg` and `ffprobe` are on PATH). Tested commands:
   - one frame: `ffmpeg -ss <sec> -i out/x.mp4 -frames:v 1 -vf scale=540:-1 out/check.png`
