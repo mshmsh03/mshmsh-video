@@ -18,7 +18,7 @@ const template = join(skill, "assets", "template", "src");
 
 const scratch = (t) => {
   const dir = mkdtempSync(join(tmpdir(), "mshmsh-video-novoice-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   return dir;
 };
 const put = (root, path, text) => {

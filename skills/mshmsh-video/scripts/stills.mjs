@@ -1,6 +1,7 @@
 // Renders single frames to PNG for a visual check. It bundles once, opens one
-// browser and renders the frames three at a time through @remotion/renderer
-// (falling back to one `remotion still` per frame if that fails). Rendering an
+// browser and renders the frames three at a time through @remotion/renderer.
+// A frame that fails is tried again, and only one that keeps failing goes to
+// Remotion's own, slower command (`remotion still`). Rendering an
 // image sequence with `remotion render --frames` fails with "EINVAL ... write"
 // once the composition has inline audio, so don't use that for checks.
 // Run from the Remotion project root:
@@ -140,50 +141,79 @@ const asked = glFlag ? { gl: glFlag } : configFile ? glFromConfig(readFileSync(c
 const chromiumOptions = asked.gl ? { gl: asked.gl } : {};
 
 const started = Date.now();
+const firstLine = (error) => String(error.message ?? error).split("\n")[0];
+// Now and then a page misses one of its files ("Failed to fetch": 1 still in 205 of a 3D film). Opened again, it loads.
+const twice = async (what, task) => {
+  try {
+    return await task();
+  } catch (error) {
+    console.log(`${what} failed (${firstLine(error)}); trying it again`);
+    return task();
+  }
+};
+
+// Renders the jobs in one browser and returns the ones it couldn't.
 const renderAllInProcess = async () => {
   const { openBrowser, selectComposition, renderStill } = await import("@remotion/renderer");
   const serveUrl = resolve(bundleDir);
   const browser = await openBrowser("chrome", { browserExecutable, chromiumOptions, logLevel: "error" });
   try {
-    const comp = await selectComposition({ serveUrl, id: composition, puppeteerInstance: browser, browserExecutable, chromiumOptions, logLevel: "error" });
+    const comp = await twice("Opening the video", () => selectComposition({ serveUrl, id: composition, puppeteerInstance: browser, browserExecutable, chromiumOptions, logLevel: "error" }));
     const queue = [...jobs];
+    const failed = [];
+    const tabs = Math.max(1, Math.min(3, Math.floor(cpus().length / 2)));
+    let tried = 0;
+    let drawn = 0;
     const worker = async () => {
-      while (queue.length) {
-        const [label, frame, output, scale] = queue.shift();
+      // Until one frame is drawn, one a tab (two at least): when those all fail it is the browser, and the rest
+      // aren't tried in it.
+      while (queue.length && (drawn || tried < Math.max(2, tabs))) {
+        const job = queue.shift();
+        const [label, frame, output, scale] = job;
         if (frame < 0 || frame >= comp.durationInFrames) {
           console.log(`skipped ${label}: frame ${frame} is outside 0-${comp.durationInFrames - 1}`);
           continue;
         }
-        await renderStill({ composition: comp, serveUrl, output, frame, scale, puppeteerInstance: browser, browserExecutable, chromiumOptions, overwrite: true, logLevel: "error" });
-        console.log(`${output}  ${label}  (frame ${frame})`);
+        tried++;
+        try {
+          await twice(`Frame ${frame}`, () => renderStill({ composition: comp, serveUrl, output, frame, scale, puppeteerInstance: browser, browserExecutable, chromiumOptions, overwrite: true, logLevel: "error" }));
+          drawn++;
+          console.log(`${output}  ${label}  (frame ${frame})`);
+        } catch (error) {
+          console.log(`Frame ${frame} failed twice (${firstLine(error)})`);
+          failed.push(job);
+        }
       }
     };
-    await Promise.all(Array.from({ length: Math.max(1, Math.min(3, Math.floor(cpus().length / 2))) }, worker));
+    await Promise.all(Array.from({ length: tabs }, worker));
+    return [...failed, ...queue];
   } finally {
     await browser.close({ silent: true });
   }
 };
 
-const renderAllWithCli = () => {
-  for (const [label, frame, output, scale] of jobs) {
+const renderWithCli = async (todo) => {
+  for (const [label, frame, output, scale] of todo) {
     const args = ["remotion", "still", bundleDir, composition, output, `--frame=${frame}`, `--scale=${scale}`];
     if (browserExecutable) args.push(`--browser-executable=${browserExecutable}`);
     if (glFlag) args.push(`--gl=${glFlag}`);
-    npx(args, { stdio: ["ignore", "ignore", "inherit"] });
+    await twice(`Frame ${frame}`, () => npx(args, { stdio: ["ignore", "ignore", "inherit"] }));
     console.log(`${output}  ${label}  (frame ${frame})`);
   }
 };
 
 if (asked.inCode) {
   console.log(`${configFile} picks the graphics setting in code, which only Remotion's own command can read; rendering one frame at a time with it. --gl angle is faster.`);
-  renderAllWithCli();
+  await renderWithCli(jobs);
 } else {
+  let left = jobs;
   try {
-    await renderAllInProcess();
+    left = await renderAllInProcess();
   } catch (error) {
-    console.log(`In-process render failed (${String(error.message ?? error).split("\n")[0]}); rendering one frame at a time.`);
-    renderAllWithCli();
+    console.log(`In-process render failed (${firstLine(error)})`);
   }
+  if (left.length) console.log(`Rendering ${left.length} of ${jobs.length} frames with Remotion's own command, one at a time.`);
+  await renderWithCli(left);
 }
 console.log(`${jobs.length} frames in ${((Date.now() - started) / 1000).toFixed(1)} s`);
 

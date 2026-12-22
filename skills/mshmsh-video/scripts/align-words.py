@@ -80,14 +80,18 @@ def find_pauses(samples, sr=RATE):
     return pauses
 
 
-def fix_starts(times, pauses):
-    """Whisper, like Edge, starts a word that follows a pause inside the silence:
-    such a word starts where the sound comes back."""
+def fix_edges(times, pauses):
+    """A pause belongs to no word. Whisper, like Edge, starts a word that follows a pause
+    inside the silence: such a word starts where the sound comes back. And it ends the
+    word before the pause in there too: that one ends where the sound stops."""
     out = []
     for start, end in times:
         pause = next((p for p in pauses if p[0] - 0.02 <= start < p[1]), None)
         if pause:
             start = pause[1]
+        silence = next((p for p in pauses if start < p[0] < end <= p[1] + 0.02), None)
+        if silence:
+            end = silence[0]
         out.append([round(start, 3), round(max(start, end), 3)])
     return out
 
@@ -153,7 +157,7 @@ def run(job, load_model, known):
             if model is None:
                 model = load_model(job.get("model") or "small")
             times = align(model, samples, words, lang)
-            out[item["id"]] = {"words": fix_starts(times, find_pauses(samples)), "as": lang}
+            out[item["id"]] = {"words": fix_edges(times, find_pauses(samples)), "as": lang}
         except Exception as error:  # one scene that fails keeps its pause timing; the rest still align
             out[item["id"]] = {"skipped": ("%s: %s" % (type(error).__name__, error))[:200]}
     return out

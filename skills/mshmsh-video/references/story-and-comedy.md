@@ -142,9 +142,9 @@ a CV.
 ```
 
 - `text` is what the captions show; `say` is what the voice reads, when they
-  differ. Captions always come from `text`. Word timings are estimated over
-  `text` (digits count as their spoken length), so `say` may use more or fewer
-  words, but keep the rhythm close. Use `say` for:
+  differ. Captions always come from `text`. Each word in it takes the time of the
+  words said for it ("57.6", said "fifty seven point six"), so `say` may use more
+  or fewer words, but keep the rhythm and the full stops the same. Use `say` for:
   - **abbreviations**: write "Mister" for "Mr."
   - **names the voice gets wrong**: "Al Noor" for "Al Nur"
   - **digits**: show "7 clients" and "over 300 commits" on screen, but have the

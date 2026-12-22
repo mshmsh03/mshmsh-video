@@ -24,7 +24,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
-import { musicStartMissing, musicStartScene, parseDesignText } from "./setup-lib.mjs";
+import { matchWords, musicStartMissing, musicStartScene, parseDesignText, spokenWords } from "./setup-lib.mjs";
 
 const argv = process.argv.slice(2);
 const flag = (name, fallback) => {
@@ -99,6 +99,7 @@ const layoutText = existsSync("src/layout.ts") ? readFileSync("src/layout.ts", "
 const [, reelsTop, tallTop] = layoutText.match(/captionTop = \(reels \? (\d+) : (\d+)\)/) ?? [null, 1176, 1470];
 const wideTop = layoutText.match(/captionTop: (\d+) \* k/)?.[1] ?? 892;
 const captionTop = vertical ? (platform === "reels" ? reelsTop : tallTop) * k : height / width < 0.75 ? wideTop * k : height - 290 * k;
+const captionLines = layoutText.match(/captionLineHeight = \{ latin: ([\d.]+), arabic: ([\d.]+) \}/);
 
 // --- Script and timings ---------------------------------------------------
 const story = readJson(storyPath);
@@ -106,34 +107,14 @@ const voice = readJson(voicePath);
 const RTL = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/u;
 const BANNED = /\b(unlock|seamless(ly)?|supercharge[sd]?|game[- ]changer|revolutioni[sz]e[sd]?|effortless(ly)?|in seconds)\b/i;
 const words = (text) => (text ?? "").trim().split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w));
-// How many words a token is spoken as: "310" is "three hundred and ten" (5), "1968" is read in
-// pairs, "nineteen sixty-eight" (3), "3.5" is "three point five". Letters count as one word.
-const below100 = (n) => (n < 20 || n % 10 === 0 ? 1 : 2);
-const countWords = (n) => {
-  if (n < 100) return n === 0 ? 1 : below100(n);
-  if (n < 1000) return below100(Math.floor(n / 100)) + 1 + (n % 100 ? 1 + below100(n % 100) : 0);
-  if (n < 1e6) return countWords(Math.floor(n / 1000)) + 1 + (n % 1000 ? (n % 1000 < 100 ? 1 : 0) + countWords(n % 1000) : 0);
-  return String(n).length;
-};
-const spokenWords = (token) => {
-  const text = token.replace(/[\u0660-\u0669]/g, (d) => d.charCodeAt(0) - 0x660).replace(/[\u06F0-\u06F9]/g, (d) => d.charCodeAt(0) - 0x6f0);
-  const runs = text.match(/\d+(?:,\d{3})*(?:\.\d+)?/g);
-  if (!runs) return 1;
-  let spoken = text.replace(/[\d,.]/g, "").length ? 1 : 0;
-  for (const run of runs) {
-    const [whole, decimals] = run.replace(/,/g, "").split(".");
-    const year = /^(1[0-9]|20)\d\d$/.test(whole) && !/00$/.test(whole);
-    spoken += year ? below100(Number(whole.slice(0, 2))) + (Number(whole.slice(2)) < 10 ? 2 : below100(Number(whole.slice(2)))) : countWords(Number(whole));
-    if (decimals) spoken += 1 + decimals.length;
-  }
-  return spoken;
-};
 // The longest a caption may hold before it looks like a pause matched to the wrong break: a second
-// for a plain word, and for a number the time it takes to say it (about 0.4 s a word), a little
-// more when a comma or full stop follows it.
-const holdAllowance = (token) => {
-  if (!/\p{Nd}/u.test(token)) return 1;
-  return Math.max(1, 0.4 * spokenWords(token)) + (/[,.:;!?]$/.test(token.trim()) ? 0.3 : 0);
+// for a plain word, and up to half a second a word for one that stands for several (a number, letters
+// said one by one, a web address): `said` is how many the voice's own line has for it. A little more
+// when a comma or full stop follows.
+const holdAllowance = (token, said) => {
+  const spoken = Math.max(said, spokenWords(token));
+  if (spoken === 1 && !/\p{Nd}/u.test(token)) return 1;
+  return Math.max(1, 0.5 * spoken) + (/[,.:;!?،؛؟]$/.test(token.trim()) ? 0.3 : 0);
 };
 const hasRtl = story?.scenes?.some((s) => RTL.test(s.text ?? "")) ?? false;
 
@@ -182,10 +163,12 @@ if (story && voice) {
     if (v) {
       const seconds = v.durationInFrames / fps;
       if (seconds > 12.5) note("P2", `scene ${s.id}`, `${seconds.toFixed(1)} s long`, "make sure something new arrives every 2 to 4 s", t);
-      for (const c of v.captions ?? []) {
+      const [shown, said] = [s.text, s.say ?? s.text].map((line) => (line ?? "").trim().split(/\s+/));
+      const match = s.say && v.captions?.length === shown.length ? matchWords(shown, said) : [];
+      for (const [i, c] of (v.captions ?? []).entries()) {
         const span = (c.endMs - c.startMs) / 1000;
         const letters = c.text.replace(/[^\p{L}]/gu, "").length;
-        if (span > holdAllowance(c.text.trim()) && !voice.draft) {
+        if (span > holdAllowance(c.text.trim(), match[i] ? match[i][1] - match[i][0] + 1 : 1) && !voice.draft) {
           note(letters >= 12 ? "P2" : "P1", `scene ${s.id}, "${c.text.trim()}"`, `one word spans ${span.toFixed(2)} s: a pause was matched to the wrong break`, 'check make-voice\'s "breaks" line and rephrase', v.startSeconds + v.voiceFrom / fps + c.startMs / 1000);
         }
       }
@@ -518,9 +501,20 @@ if (video) {
         if (start > 0.05 && start < duration - 0.6) note("P1", "picture", `black for ${length.toFixed(1)} s`, "fill it, or make the dip deliberate and short", start);
       }
 
-      const frozen = ff(["-i", video, "-vf", "freezedetect=n=-60dB:d=3", "-an", "-f", "null", "-"]);
-      for (const m of frozen.matchAll(/freeze_start: ([\d.]+)[\s\S]*?freeze_duration: ([\d.]+)/g)) {
-        note("P1", "picture", `nothing changes on screen for ${Number(m[2]).toFixed(1)} s`, "bring in the next element on a word, or cut the hold", Number(m[1]));
+      // A picture that stands still. Captions change all the time, so a film that shows them is also measured
+      // above them, on a 320 px wide copy: there a hold may last 4 s, time to read a card. A right-to-left caption
+      // starts higher, by what its larger, taller lines add (Narration.tsx, arabicScale 1.12).
+      const raised = hasRtl && captionLines ? 2 * (vertical ? 64 : 56) * (1.12 * captionLines[2] - captionLines[1]) : 0;
+      const still = (filter) => [...ff(["-i", video, "-vf", filter, "-an", "-f", "null", "-"]).matchAll(/freeze_start: ([\d.]+)[\s\S]*?freeze_duration: ([\d.]+)/g)].map((m) => [Number(m[1]), Number(m[2])]);
+      const captioned = voice?.scenes.some((s) => s.captions?.length) && story?.captions !== false && !(existsSync("src/theme.ts") && /captionStyle[^=]*=\s*"none"/.test(readFileSync("src/theme.ts", "utf8")));
+      const parked = captioned ? still(`crop=iw:ih*${((captionTop - (raised + 10) * k) / height).toFixed(4)}:0:0,scale=320:-2:flags=area,freezedetect=n=-60dB:d=4`) : [];
+      for (const [start, length] of parked) {
+        const scene = voice.scenes.filter((s) => s.startSeconds <= start + 0.05).at(-1);
+        note("P1", `scene ${scene?.id}`, `the picture hardly changes for ${length.toFixed(1)} s, captions aside`, "bring the next thing in on a word, or keep the camera or the picture moving slowly", start);
+      }
+      for (const [start, length] of still("freezedetect=n=-60dB:d=3")) {
+        if (parked.some(([from, held]) => start < from + held && from < start + length)) continue;
+        note("P1", "picture", `nothing changes on screen for ${length.toFixed(1)} s`, "bring in the next element on a word, or cut the hold", start);
       }
 
       // Empty frames: at each scene's start and middle, how much of the band

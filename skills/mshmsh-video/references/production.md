@@ -324,9 +324,10 @@ You can't hear the video, so measure it and look at frames:
    start (the first scene's at frame 0, the cover frame) and middle and every seam, and tiles them into
    `out/stills/review/scenes.png`, `seams.png` and `phone.png` (360 px wide);
    that is the input to the review pass (review.md). It bundles once and renders
-   every frame in one browser, three at a time (32 frames in 19 s in a 2-core
-   sandbox, 2026-11-18; one browser per frame took 2 min 20 s for a 7-scene
-   reel on the laptop). Review frames are half size; `--full` for full size.
+   every frame in one browser, three at a time, and tries a frame that fails once
+   more (32 frames in 19 s in a 2-core sandbox, 2026-11-18; one browser per frame
+   took 2 min 20 s for a 7-scene reel on the laptop). Review frames are half size;
+   `--full` for full size.
    When Remotion can't download its own browser (the Claude app's cloud
    workspace), stills.mjs and render.mjs use a Chrome or Edge already installed
    (`find-browser.mjs`); `--browser-executable <path>` (or
@@ -340,8 +341,8 @@ You can't hear the video, so measure it and look at frames:
    `out/<name>-vN-master.mp4`, the file to deliver; `--no-master` skips it, and
    a draft is never mastered. It then runs `review-check.mjs` on that file: the
    length against `voice.json`, an empty first frame, black and frozen
-   stretches, silence, loudness and true peak, the music under the voice, with
-   the script and code checks.
+   stretches, a picture that stands still behind its captions, silence, loudness
+   and true peak, the music under the voice, with the script and code checks.
 3. **Audio.** Run `node scripts/check-audio.mjs out/<file>.mp4 --at 1.25-1.9`.
    Speech should be around -20 dBFS, the music 12 dB or more under it while the
    narrator talks (about -24 dBFS between lines), no clipped samples, and quiet
@@ -380,15 +381,15 @@ You can't hear the video, so measure it and look at frames:
   `inline-audio-mixing` once there is scene audio. `--muted` doesn't help.
   Use `stills.mjs`, which bundles and then runs `remotion still`.
 - **`EPERM` on rename after a render:** see "Render to a new filename" above.
-- **`stills.mjs` fails on its first frame** now and then, right after
-  bundling (twice on 2026-10-25); the same frame renders fine by hand. Run it
-  again.
-- **Visuals land early on a word `say` spells out.** The word timer weighs
-  each caption word by its letters, so «٢٠ی», `PHP` or `8.1` counted as
-  almost nothing while the voice says «بیستی», «پی ئێچ پی». `make-voice.mjs`
-  now lines `text` up with `say` and counts what is actually spoken, and reads
-  Eastern Arabic digits as numbers. Keep the words both share spelled the
-  same, so they can line up.
+- **A still that fails now and then** ("Failed to fetch": the page missed one of
+  its files, about 1 still in 200 of a 3D film) renders fine the second time.
+  `stills.mjs` tries it again by itself; only a frame that fails twice goes to
+  Remotion's slower command, and the run says so.
+- **A visual lands early or late on a word `say` spells out** («٢٠ی», `PHP`,
+  `8.1`). A word on screen takes the time of all the words the voice says for it
+  («بیستی», «پی ئێچ پی», "eight point one"), so `say` may have more words than
+  `text`. Keep the words both share spelled the same: that is how the two lines are
+  matched. Without faster-whisper the times are still a guess from the pauses.
 - **Sorani voice on Windows** (`scripts/sorani/speak_story.py` handles all
   three): F5 prints its phonetic text and crashes with `UnicodeEncodeError`
   in a cp1252 console (`python -I` ignores `PYTHONIOENCODING`, so the script

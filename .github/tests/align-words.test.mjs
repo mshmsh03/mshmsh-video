@@ -12,6 +12,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import * as setup from "../../skills/mshmsh-video/scripts/setup-lib.mjs";
 import { voiceLang, writeWav } from "../../skills/mshmsh-video/scripts/voice-engines.mjs";
 
 const SCRIPTS = fileURLToPath(new URL("../../skills/mshmsh-video/scripts/", import.meta.url));
@@ -25,7 +26,7 @@ const PYTHON = [process.env.PYTHON, "python3", "python", "py"].find(
 
 const scratch = (t) => {
   const dir = mkdtempSync(join(tmpdir(), "mshmsh-video-align-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   return dir;
 };
 const put = (root, path, text) => {
@@ -68,11 +69,11 @@ sys.stdout.write(json.dumps(out))
 };
 
 const STORY = { fps: 30, transitionFrames: 0, leadIn: 0, tail: 0.2, voice: "recorded", clean: false, lang: "ckb" };
-const makeVoice = async (dir, alignerPath, args = []) => {
+const makeVoice = async (dir, alignerPath, args = [], env = {}) => {
   try {
     const { stdout } = await promisify(execFile)(process.execPath, [join(SCRIPTS, "make-voice.mjs"), ...args], {
       cwd: dir,
-      env: { ...process.env, PYTHON, MSHMSH_VIDEO_ALIGNER: alignerPath },
+      env: { ...process.env, PYTHON, MSHMSH_VIDEO_ALIGNER: alignerPath, ...env },
     });
     return { code: 0, stdout };
   } catch (error) {
@@ -118,27 +119,130 @@ test("without faster-whisper the words stay timed from the pauses, and make-voic
   assert.match(r.stdout, /pip install faster-whisper/);
 });
 
-test("a scene whose say and text differ in word count keeps the pause timing", { skip }, async (t) => {
+// A film whose number lines were all left on the pause timing, up to a second off: "57.6" is one word on screen and
+// four in the voice, and a scene whose `say` and `text` differed in word count was never aligned.
+test("a number on screen takes the time of the words the voice says for it", { skip }, async (t) => {
   const dir = scratch(t);
-  put(dir, "src/story/story.json", JSON.stringify({ ...STORY, scenes: [{ id: "one", text: "یەک دوو", say: "یەک و دوو" }] }));
+  const scenes = [
+    { id: "one", text: "Opus 5.6? 65.", say: "Opus five point six? Sixty five." },
+    { id: "two", text: "یەک دوو", say: "یەک و دوو" },
+  ];
+  put(dir, "src/story/story.json", JSON.stringify({ ...STORY, scenes }));
   voiceFile(dir, "one");
+  voiceFile(dir, "two");
   const r = await makeVoice(dir, aligner(dir, "ok"));
   assert.equal(r.code, 0, r.stdout);
+  const [one, two] = voiceJson(dir).scenes;
+  assert.deepEqual(one.captions.map((c) => c.text), ["Opus", " 5.6?", " 65."]);
+  assert.deepEqual(one.captions.map((c) => [c.startMs, c.endMs]), [[50, 300], [350, 1200], [1250, 1800]]);
+  assert.equal(one.timedBy, "aligned");
+  assert.match(r.stdout, /one: 3 words aligned to the voice/);
+  // The aligner hears the line as it was spoken.
+  assert.equal(JSON.parse(readFileSync(join(dir, "aligner-input.json"), "utf8")).jobs[0].text, scenes[0].say);
+  // A word that is said and not shown belongs to no caption.
+  assert.deepEqual(two.captions.map((c) => [c.startMs, c.endMs]), [[50, 300], [650, 900]]);
+});
+
+// What is on screen, what the voice says, and the words said for each word on screen ("-": none).
+const LINES = [
+  ["testers got 53.2. So today,", "testers got fifty three point two. So today,", "testers|got|fifty three point two.|So|today,"],
+  ["So I'm the car and 57.6", "So I'm the car, and fifty seven point six", "So|I'm|the|car,|and|fifty seven point six"],
+  ["And Opus 5.6? 65.", "And Opus five point six? Sixty five.", "And|Opus|five point six?|Sixty five."],
+  ["GPT-6.3 Astra, 61. Fable 5.2, 62.", "GPT six point three Astra, sixty one. Fable five point two, sixty two.", "GPT six point three|Astra,|sixty one.|Fable|five point two,|sixty two."],
+  ["flat out: $12.22. Me, now: $1.62.", "flat out: twelve dollars twenty two. Me, now: one dollar sixty two.", "flat|out:|twelve dollars twenty two.|Me,|now:|one dollar sixty two."],
+  ["on 22 Dec 2026", "on twenty two December twenty twenty six", "on|twenty two|December|twenty twenty six"],
+  ["PHP 8.1 و کۆنتر", "پی ئێچ پی هەشت خاڵ یەک و کۆنتر", "پی ئێچ پی|هەشت خاڵ یەک|و|کۆنتر"],
+  ["بۆ ٢٢ی ئۆکتۆبەر،", "بۆ بیست و دووی ئۆکتۆبەر،", "بۆ|بیست و دووی|ئۆکتۆبەر،"],
+  ["ساڵی 1993 دەستی پێ کرد.", "ساڵی هەزار و نۆسەد و نەوەد و سێ دەستی پێ کرد.", "ساڵی|هەزار و نۆسەد و نەوەد و سێ|دەستی|پێ|کرد."],
+  ["The chef? DHH, the Rails guy", "The chef? D H H, the Rails guy", "The|chef?|D H H,|the|Rails|guy"],
+  ["Fresh bread 🍞 – every day", "Fresh bread, every day", "Fresh|bread,|-|-|every|day"],
+  ["🍞 Bread at 7", "Bread at seven o'clock", "-|Bread|at|seven o'clock"],
+  ["Wi Fi for all", "WiFi for all", "WiFi|WiFi|for|all"],
+  // A comma only the voice has is there for its rhythm: the word it follows is still part of it.
+  ["Open cafes.example/stats and see", "Open cafes dot example slash stats, and see", "Open|cafes dot example slash stats,|and|see"],
+  ["Doors at 7 and music", "Doors at seven o'clock, and music", "Doors|at|seven o'clock,|and|music"],
+  ["پێغەمبەر ﷺ فەرموویەتی", "پێغەمبەر صلى الله عليه وسلم، فەرموویەتی", "پێغەمبەر|صلى الله عليه وسلم،|فەرموویەتی"],
+  // Two numbers side by side: a clause ends between them.
+  ["In 2021 150 cafés opened", "In twenty twenty one, one fifty cafés opened", "In|twenty twenty one,|one fifty|cafés|opened"],
+  // Said in other words, or not said at all.
+  ["Open www.example.com/menu today", "Open our website today", "Open|our website|today"],
+  ["Fresh bread (organic) daily", "Fresh bread daily", "Fresh|bread|-|daily"],
+  // As many words in both.
+  ["Dr. Lee", "Doctor Lee", "Doctor|Lee"],
+  ["10 000 people", "ten thousand people", "ten|thousand|people"],
+];
+for (const [text, say, want] of LINES) {
+  test(`the words said for "${text}"`, () => {
+    const said = say.split(" ");
+    const got = setup.matchWords(text.split(" "), said).map((m) => (m ? said.slice(m[0], m[1] + 1).join(" ") : "-"));
+    assert.equal(got.join("|"), want);
+  });
+}
+
+// In a process of its own, which can be stopped: joining the words to the end of the line each time, 250 took 44 s and
+// 400 several minutes. It takes 2 s now; the minute is for a slow PC.
+test("a talk of 400 words in one scene doesn't hang the matching", () => {
+  const talk = `
+    import { matchWords } from "./setup-lib.mjs";
+    const shown = Array.from({ length: 400 }, (_, i) => (i % 100 === 99 ? "57.6" : "word" + (i % 23)));
+    const said = shown.flatMap((word) => (word === "57.6" ? ["fifty", "seven", "point", "six"] : [word]));
+    const match = matchWords(shown, said);
+    console.log(JSON.stringify([match[99], match[399]]));
+  `;
+  const run = spawnSync(process.execPath, ["--input-type=module", "-e", talk], { cwd: SCRIPTS, encoding: "utf8", timeout: 60000 });
+  assert.equal(run.stdout.trim(), "[[99,102],[408,411]]", run.stderr || "stopped after a minute");
+});
+
+test("a word nobody says shows as the one before it ends, and two words said as one share its time", () => {
+  const times = setup.shownTimes(["Fresh", "bread", "–", "daily"], ["Fresh", "bread,", "daily"], [[0, 0.4], [0.5, 0.9], [1.2, 1.6]]);
+  assert.deepEqual(times, [[0, 0.4], [0.5, 0.9], [0.9, 0.9], [1.2, 1.6]]);
+  const shared = setup.shownTimes(["Wi", "Fi", "for", "all"], ["WiFi", "for", "all"], [[0, 0.6], [0.7, 0.8], [0.9, 1.2]]);
+  assert.deepEqual(shared, [[0, 0.3], [0.3, 0.6], [0.7, 0.8], [0.9, 1.2]]);
+});
+
+// Edge says when each word is spoken, so a number needs no aligner there. A stand-in for the edge-tts package: a word
+// every 0.3 s over a steady tone, after 0.2 s of silence, which make-voice trims off.
+const EDGE_TTS = String.raw`import io, math, re, struct, wave
+class Communicate:
+    def __init__(self, text, voice, rate="+0%", boundary=None):
+        self.words = re.findall(r"[\w'-]+", text)
+    async def stream(self):
+        out = io.BytesIO()
+        with wave.open(out, "wb") as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(24000)
+            w.writeframes(bytes(2 * 4800) + b"".join(struct.pack("<h", int(9000 * math.sin(i * 0.05))) for i in range(int(24000 * (0.3 * len(self.words) + 0.1)))))
+        yield {"type": "audio", "data": out.getvalue()}
+        for k, word in enumerate(self.words):
+            yield {"type": "WordBoundary", "offset": int((0.25 + 0.3 * k) * 1e7), "duration": int(0.25 * 1e7), "text": word}
+`;
+test("a number in an Edge voice takes Edge's own times", { skip }, async (t) => {
+  const dir = scratch(t);
+  const { lang, clean, ...story } = STORY;
+  put(dir, "src/story/story.json", JSON.stringify({ ...story, voice: "en-US-AriaNeural", scenes: [{ id: "one", text: "Opus 5.6 is good.", say: "Opus five point six is good." }] }));
+  put(dir, "fake/edge_tts/__init__.py", EDGE_TTS);
+  const r = await makeVoice(dir, aligner(dir, "missing"), [], { PYTHONPATH: join(dir, "fake") });
+  assert.equal(r.code, 0, r.stdout);
   const scene = voiceJson(dir).scenes[0];
-  assert.equal(scene.timedBy, "pauses");
-  assert.equal(scene.captions.length, 2);
-  assert.equal(existsSync(join(dir, "aligner-input.json")), false);
+  assert.equal(scene.timedBy, "edge", r.stdout);
+  assert.match(r.stdout, /6\/6 words timed by Edge/);
+  const [first] = scene.captions;
+  const after = (c) => [c.startMs - first.startMs, c.endMs - first.startMs];
+  assert.deepEqual(scene.captions.map(after), [[0, 250], [300, 1150], [1200, 1450], [1500, 1750]]);
 });
 
 test("an answer with the wrong number of words is not used", { skip }, async (t) => {
   const dir = scratch(t);
-  put(dir, "src/story/story.json", JSON.stringify({ ...STORY, scenes: [{ id: "one", text: "یەک، دوو سێ چوار" }] }));
+  // The second line's answer (5 times) has more than its 3 words on screen, and one fewer than were said.
+  const scenes = [{ id: "one", text: "یەک، دوو سێ چوار" }, { id: "two", text: "Opus 5.6? 65.", say: "Opus five point six? Sixty five." }];
+  put(dir, "src/story/story.json", JSON.stringify({ ...STORY, scenes }));
   voiceFile(dir, "one");
+  voiceFile(dir, "two");
   const r = await makeVoice(dir, aligner(dir, "short"));
   assert.equal(r.code, 0, r.stdout);
-  const scene = voiceJson(dir).scenes[0];
-  assert.equal(scene.timedBy, "pauses");
-  assert.equal(scene.captions.length, 4);
+  for (const [scene, words] of voiceJson(dir).scenes.map((s, i) => [s, [4, 3][i]])) {
+    assert.equal(scene.timedBy, "pauses");
+    assert.equal(scene.captions.length, words);
+  }
 });
 
 test("a draft never starts the aligner", { skip }, async (t) => {
@@ -206,7 +310,7 @@ test("a scene reused from the last run is aligned without being spoken again, an
   assert.equal(voiceJson(dir).scenes[0].timedBy, "aligned");
 });
 
-test("align-words.py aligns Sorani as Persian, and a word that starts in a pause starts where the sound comes back", { skip: PYTHON ? false : "needs Python 3" }, () => {
+test("align-words.py aligns Sorani as Persian, and a pause belongs to no word", { skip: PYTHON ? false : "needs Python 3" }, () => {
   const code = `
 import importlib.util, json, sys
 spec = importlib.util.spec_from_file_location("align_words", sys.argv[1])
@@ -223,8 +327,11 @@ print(json.dumps({
   "guess_latin": m.resolve_lang(None, "hello there", known),
   "kurmanji": m.resolve_lang("ku", "Rojbas", known),
   "tr": m.resolve_lang("tr", "Merhaba", known),
-  "fixed": m.fix_starts([[0.0, 0.5], [0.62, 0.66], [1.4, 1.8]], [[0.5, 0.7]]),
-  "fixed_early": m.fix_starts([[0.485, 0.6]], [[0.5, 0.7]]),
+  "fixed": m.fix_edges([[0.0, 0.5], [0.62, 0.66], [1.4, 1.8]], [[0.5, 0.7]]),
+  "fixed_early": m.fix_edges([[0.485, 0.6]], [[0.5, 0.7]]),
+  "fixed_end": m.fix_edges([[0.0, 0.62], [0.62, 1.1]], [[0.5, 0.7]]),
+  "fixed_late_end": m.fix_edges([[0.0, 0.71], [0.71, 1.1]], [[0.5, 0.7]]),
+  "pause_inside": m.fix_edges([[0.0, 1.2]], [[0.5, 0.7]]),
 }))
 `;
   const r = spawnSync(PYTHON, ["-c", code, join(SCRIPTS, "align-words.py")], { encoding: "utf8" });
@@ -242,6 +349,10 @@ print(json.dumps({
   assert.deepEqual(got.fixed, [[0.0, 0.5], [0.7, 0.7], [1.4, 1.8]]);
   // A word Whisper starts just before the silence starts in it too.
   assert.deepEqual(got.fixed_early, [[0.7, 0.7]]);
+  // The word before the pause ends where the sound stops, and one with a pause inside it keeps its end.
+  assert.deepEqual(got.fixed_end, [[0.0, 0.5], [0.7, 1.1]]);
+  assert.deepEqual(got.fixed_late_end, [[0.0, 0.5], [0.71, 1.1]]);
+  assert.deepEqual(got.pause_inside, [[0.0, 1.2]]);
 });
 
 test("align-words.py: a scene the aligner can't do is skipped with the reason, and the others still align", { skip: PYTHON ? false : "needs Python 3" }, () => {

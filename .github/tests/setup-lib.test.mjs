@@ -12,7 +12,7 @@ const { SORANI_FONTS, lacksSorani, moveScaffoldIn, scaffoldClash, subsetsFor } =
 
 const scratch = (t) => {
   const dir = mkdtempSync(join(tmpdir(), "mshmsh-video-test-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   return dir;
 };
 const put = (root, path, text) => {

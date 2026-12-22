@@ -117,7 +117,7 @@ const still = async (name, frame, props) => {
   return { w: 1080, h: 1920, data: raw, name, bg: hex(inputProps.bg) };
 };
 test.after(() => {
-  if (stage) stage.then(({ dir }) => rmSync(dir, { recursive: true, force: true }), () => {});
+  if (stage) stage.then(({ dir }) => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }), () => {});
 });
 
 // --- measuring a still -------------------------------------------------------------------------------
@@ -354,7 +354,7 @@ test("Arabic-script captions are set 10 to 20% larger and at a line height of 1.
   const file = join(mkdtempSync(join(tmpdir(), "mshmsh-video-scale-")), "captionLook.ts");
   writeFileSync(file, read("story", "captionLook.ts"));
   const { arabicScale } = await import(pathToFileURL(file).href);
-  rmSync(dirname(file), { recursive: true, force: true });
+  rmSync(dirname(file), { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   assert.ok(arabicScale >= 1.1 && arabicScale <= 1.2, `the Arabic size scale is ${arabicScale}`);
 });
 
@@ -385,7 +385,7 @@ const textModule = async () => {
   try {
     return await import(pathToFileURL(join(dir, "text.ts")).href);
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 };
 
@@ -441,7 +441,7 @@ test("the caption helper picks a backing that holds 4.5:1 over white, black and 
       }
     }
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
 
@@ -455,7 +455,7 @@ test("the docs that describe captions say the new numbers", () => {
 // --- review-check ------------------------------------------------------------------------------------
 const inReview = (t, draw) => {
   const dir = mkdtempSync(join(tmpdir(), "mshmsh-video-capreview-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   const put = (path, text) => {
     mkdirSync(dirname(join(dir, path)), { recursive: true });
     writeFileSync(join(dir, path), text);
@@ -492,7 +492,7 @@ test("review-check leaves a caption over a busy picture, or on its own dark back
 
 test("review-check agrees with the stills: the template's caption over a white frame passes with its backing and is noted without", withScript, async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "mshmsh-video-capreal-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   mkdirSync(join(dir, "src", "story"), { recursive: true });
   mkdirSync(join(dir, "out"));
   writeFileSync(join(dir, "src", "Root.tsx"), '<Composition id="StoryVideo" width={1080} height={1920} />\n');

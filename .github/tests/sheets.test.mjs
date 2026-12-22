@@ -23,7 +23,7 @@ const lib = await import(pathToFileURL(join(scripts, "setup-lib.mjs")).href);
 
 const scratch = (t) => {
   const dir = mkdtempSync(join(tmpdir(), "mshmsh-video-sheets-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   return dir;
 };
 const put = (dir, path, text) => {

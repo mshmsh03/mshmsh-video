@@ -89,7 +89,7 @@ test("the grain helper is not named grain in any case", () => {
 // The checks themselves, on small made-up folders.
 const scratch = (t, files) => {
   const dir = mkdtempSync(join(tmpdir(), "mshmsh-video-case-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   for (const [name, body] of Object.entries(files)) {
     mkdirSync(dirname(join(dir, name)), { recursive: true });
     writeFileSync(join(dir, name), body);

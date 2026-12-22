@@ -18,7 +18,7 @@ const template = join(skill, "assets", "template", "src");
 
 const scratch = (t) => {
   const dir = mkdtempSync(join(tmpdir(), "mshmsh-video-defaults-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   return dir;
 };
 const put = (root, path, text) => {
@@ -114,6 +114,29 @@ test("review-check names the template defaults a video still uses, and says noth
   assert.doesNotMatch(chosen, /template's default/);
   const none = review(t, { "src/theme.ts": OWN_THEME });
   assert.match(none, /P2[^\n]*no design\.md/);
+});
+
+test("--update says the size and platform the project has, not the 9:16 reel a new one gets", (t) => {
+  const update = (root, extra = []) => {
+    const dir = scratch(t);
+    // What setup would otherwise fetch or make: the packages, the fonts' reachability, the sounds, draft timings.
+    put(dir, "package.json", '{ "name": "p", "version": "1.0.0", "private": true }\n');
+    put(dir, "src/Root.tsx", root);
+    put(dir, "src/theme.ts", OWN_THEME);
+    put(dir, "src/story/voice.json", '{ "fps": 30, "transitionFrames": 0, "totalFrames": 30, "scenes": [] }\n');
+    put(dir, "public/sfx/pop.wav", "");
+    const r = spawnSync(process.execPath, [join(scripts, "setup-project.mjs"), dir, "--update", "--no-install", "--google-fonts", "--sfx", "", ...extra], { encoding: "utf8", timeout: 60000 });
+    assert.equal(r.status, 0, `${r.stdout}${r.stderr}`);
+    return r.stdout.split("\n").find((l) => l.startsWith("Format "));
+  };
+  const root = (w, h, platform) => `<Composition id="StoryVideo" width={${w}} height={${h}} defaultProps={{ platform: "${platform}" as const }} />\n`;
+  assert.match(update(root(1920, 1080, "landscape")), /^Format 16:9 \(1920x1080\), platform landscape/);
+  assert.match(update(root(1080, 1920, "whatsapp"), ["--format", "16:9"]), /^Format 9:16 \(1080x1920\), platform whatsapp/);
+  // Nor does it know the script of a theme it left alone, unless it is told.
+  assert.equal(update(root(1280, 800, "feed")), "Format 1280x800, platform feed");
+  assert.match(update(root(1280, 800, "feed"), ["--script", "arabic"]), /^Format 1280x800, platform feed, script arabic/);
+  // A size worked out in code can't be read from outside.
+  assert.match(update('<Composition id="StoryVideo" width={W} height={H} />\n'), /^Format as in src\/Root\.tsx/);
 });
 
 test("every script setup copies into a project has the local files it imports copied too", () => {

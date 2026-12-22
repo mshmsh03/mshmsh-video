@@ -32,7 +32,7 @@ const TONE = "Float32Array.from({ length: 12000 }, (_, i) => Math.sin(i / 8) * 0
 // fake model files. `crash` is what sherpa's F1 voice does: "exit139" or "signal".
 const project = (t, crash) => {
   const root = mkdtempSync(join(tmpdir(), "mshmsh-video-test-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   mkdirSync(join(root, "scripts"));
   for (const name of readdirSync(SCRIPTS)) if (/\.(mjs|py|json)$/.test(name)) copyFileSync(join(SCRIPTS, name), join(root, "scripts", name));
   put(root, "package.json", '{"type":"module"}');

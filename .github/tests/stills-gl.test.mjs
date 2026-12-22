@@ -2,6 +2,8 @@
 // remotion.config.ts (Config.setChromiumOpenGlRenderer("angle")). Remotion's own command reads that file, but the
 // renderer stills.mjs calls from Node doesn't, so the stills were drawn without it: one frame of a 3D film came
 // out with a dark bar in its corner that isn't in the film. The setting is now read from the file, or from --gl.
+// Then the frames that fail: a page now and then misses one of its files ("Failed to fetch"), and one such frame
+// used to send the whole set to the slow way, one browser a frame. Now that frame is tried again.
 // Nothing is rendered: a stand-in renderer and a stand-in `remotion` command write down what they are asked for.
 // Run from the repo root: node --test .github/tests/stills-gl.test.mjs
 
@@ -23,14 +25,23 @@ const put = (dir, path, text) => {
 };
 const lines = (file) => (existsSync(file) ? readFileSync(file, "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l)) : []);
 
+// STILLS_TEST_FAILS: no frame can be drawn. STILLS_TEST_BAD: this frame never can. STILLS_TEST_ONCE: this frame (or
+// "open", the composition) fails the first time. STILLS_TEST_COMMAND_ONCE: the same for Remotion's own command.
 const RENDERER = `import { appendFileSync } from "node:fs";
-const log = (what, o) => appendFileSync("renderer.jsonl", JSON.stringify({ what, gl: o?.chromiumOptions?.gl ?? null }) + "\\n");
+const log = (what, o) => appendFileSync("renderer.jsonl", JSON.stringify({ what, gl: o?.chromiumOptions?.gl ?? null, frame: o?.frame }) + "\\n");
+const { STILLS_TEST_FAILS: none, STILLS_TEST_BAD: bad, STILLS_TEST_ONCE: once } = process.env;
+let failed = false;
+const load = (what) => { if (what === once && !failed) { failed = true; throw new Error("Failed to fetch\\n    at the page"); } };
 export const openBrowser = async (name, o) => { log("openBrowser", o); return { close: async () => {} }; };
-export const selectComposition = async (o) => { log("selectComposition", o); return { durationInFrames: 900, fps: 30, width: 10, height: 10 }; };
-export const renderStill = async (o) => { log("renderStill", o); if (process.env.STILLS_TEST_FAILS) throw new Error("Error creating WebGL context."); };
+export const selectComposition = async (o) => { log("selectComposition", o); load("open"); return { durationInFrames: 900, fps: 30, width: 10, height: 10 }; };
+export const renderStill = async (o) => { log("renderStill", o); if (none || String(o.frame) === bad) throw new Error("Error creating WebGL context."); load(String(o.frame)); };
 `;
 const COMMAND = `#!/usr/bin/env node
-require("node:fs").appendFileSync("command.jsonl", JSON.stringify(process.argv.slice(2)) + "\\n");
+const { appendFileSync, readFileSync } = require("node:fs");
+const line = JSON.stringify(process.argv.slice(2)) + "\\n";
+appendFileSync("command.jsonl", line);
+const once = process.env.STILLS_TEST_COMMAND_ONCE;
+if (once && line.includes("--frame=" + once + '"') && readFileSync("command.jsonl", "utf8").split(line).length === 2) process.exit(1);
 `;
 const config = (line) => `import { Config } from "@remotion/cli/config";\n\nConfig.setVideoImageFormat("jpeg");\n${line}\n`;
 
@@ -38,7 +49,7 @@ const config = (line) => `import { Config } from "@remotion/cli/config";\n\nConf
 const stills = (t, { files = {}, args = ["12", "40"], env = {} }) =>
   new Promise((resolve) => {
     const dir = mkdtempSync(join(tmpdir(), "mshmsh-video-gl-"));
-    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
     mkdirSync(join(dir, "scripts"));
     for (const f of ["stills.mjs", "setup-lib.mjs", "find-browser.mjs"]) copyFileSync(join(scripts, f), join(dir, "scripts", f));
     put(dir, "package.json", '{ "name": "p", "version": "1.0.0", "private": true }\n');
@@ -95,6 +106,61 @@ test("the graphics setting reaches the browser, the composition and every still"
       assert.ok(still?.includes("--gl=angle"), `${JSON.stringify(run.command)}\n${run.out}`);
       const plain = await stills(t, { args: ["12"], env: { STILLS_TEST_FAILS: "1" } });
       assert.ok(!plain.command.flat().some((a) => a.startsWith("--gl")), JSON.stringify(plain.command));
+    }),
+  ]);
+});
+
+// Which frames were asked of the one browser, and which of Remotion's own command.
+const drawn = (run) => run.renderer.filter((r) => r.what === "renderStill").map((r) => r.frame).sort((a, b) => a - b);
+const alone = (run) => run.command.filter((c) => c[0] === "still").map((c) => Number(c.find((a) => a.startsWith("--frame=")).slice(8)));
+
+test("a frame that fails doesn't send the whole set to the slow way", { concurrency: true }, async (t) => {
+  await Promise.all([
+    t.test("one that fails once is tried again in the same browser, and the run says so", async (t) => {
+      const run = await stills(t, { args: ["12", "40", "60"], env: { STILLS_TEST_ONCE: "40" } });
+      assert.equal(run.status, 0, run.out);
+      assert.deepEqual(drawn(run), [12, 40, 40, 60], run.out);
+      assert.deepEqual(alone(run), [], run.out);
+      assert.match(run.out, /40[^\n]*Failed to fetch[^\n]*again/, run.out);
+      assert.match(run.out, /3 frames in/);
+    }),
+    t.test("so is the composition, when it doesn't open", async (t) => {
+      const run = await stills(t, { env: { STILLS_TEST_ONCE: "open" } });
+      assert.equal(run.status, 0, run.out);
+      assert.deepEqual(drawn(run), [12, 40], run.out);
+      assert.deepEqual(alone(run), [], run.out);
+    }),
+    t.test("one that keeps failing goes to Remotion's own command alone", async (t) => {
+      const run = await stills(t, { args: ["12", "40", "60", "80", "99"], env: { STILLS_TEST_BAD: "40" } });
+      assert.equal(run.status, 0, run.out);
+      assert.deepEqual(drawn(run), [12, 40, 40, 60, 80, 99], run.out);
+      assert.deepEqual(alone(run), [40], run.out);
+      assert.match(run.out, /40 failed twice \(Error creating WebGL/, "the reason is in the report");
+    }),
+    t.test("when none can be drawn, it stops trying after the first few and leaves them all to the command", async (t) => {
+      const frames = Array.from({ length: 8 }, (_, i) => 10 + i);
+      const run = await stills(t, { args: frames.map(String), env: { STILLS_TEST_FAILS: "1" } });
+      assert.equal(run.status, 0, run.out);
+      // One frame in each of three tabs at most, tried twice: a page that hangs costs half a minute a try.
+      assert.ok(drawn(run).length <= 6, `${drawn(run).length} tries in a browser that can't draw`);
+      assert.deepEqual(alone(run).sort((a, b) => a - b), frames, run.out);
+    }),
+    t.test("a frame outside the video is skipped, not sent to the command", async (t) => {
+      const run = await stills(t, { args: ["12", "5000"], env: { STILLS_TEST_ONCE: "12" } });
+      assert.equal(run.status, 0, run.out);
+      assert.deepEqual([drawn(run), alone(run)], [[12, 12], []], run.out);
+      assert.match(run.out, /skipped 5000/);
+    }),
+    t.test("frames outside the video don't count as tries, however many come first", async (t) => {
+      const run = await stills(t, { args: ["5000", "5001", "5002", "12", "40"] });
+      assert.equal(run.status, 0, run.out);
+      assert.deepEqual([drawn(run), alone(run)], [[12, 40], []], run.out);
+    }),
+    t.test("Remotion's own command gets a second try too", async (t) => {
+      const files = { "remotion.config.ts": config("Config.setChromiumOpenGlRenderer(pick());") };
+      const run = await stills(t, { files, env: { STILLS_TEST_COMMAND_ONCE: "12" } });
+      assert.equal(run.status, 0, run.out);
+      assert.deepEqual(alone(run), [12, 12, 40], run.out);
     }),
   ]);
 });
