@@ -2,9 +2,12 @@
 // downloads its own headless Chrome the first time. Where that download is
 // blocked (the Claude app's cloud workspace, some office networks), a Chrome or
 // Edge already on the machine does the job instead, so the render still runs.
+// It also gives Remotion a temp folder of its own, so nothing stays behind.
 
 import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 const INSTALLED =
   process.platform === "win32"
@@ -33,4 +36,27 @@ export const pickBrowser = (explicit) => {
   }
   console.log(`Remotion couldn't download its browser here, so rendering with ${found}.`);
   return found;
+};
+
+// Deletes a folder, trying for up to 10 s: Windows can't delete one in use, and a browser's helpers use its
+// folder for up to a few seconds after it closes. It blocks while it waits, so an exit handler can use it.
+export const deleteFolder = (dir) => {
+  const until = Date.now() + 10000;
+  for (;;) {
+    try {
+      return rmSync(dir, { recursive: true, force: true });
+    } catch (error) {
+      if (Date.now() > until) return console.error(`Could not delete ${dir} (${error.code}).`);
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
+    }
+  }
+};
+
+// Remotion doesn't wait like that, so on Windows its browser's folder often stays. Give it a temp folder of its
+// own, which goes when this script ends, however it ends.
+export const ownTempFolder = () => {
+  if (process.platform !== "win32") return;
+  const dir = mkdtempSync(join(tmpdir(), "mshmsh-video-"));
+  process.env.TEMP = process.env.TMP = dir;
+  process.on("exit", () => deleteFolder(dir));
 };

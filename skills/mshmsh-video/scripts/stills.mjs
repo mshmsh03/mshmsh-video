@@ -38,7 +38,7 @@ import { execFileSync, execSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { cpus } from "node:os";
 import { dirname, resolve } from "node:path";
-import { pickBrowser } from "./find-browser.mjs";
+import { ownTempFolder, pickBrowser } from "./find-browser.mjs";
 import { glFromConfig, overlapFrames, reviewFrames } from "./setup-lib.mjs";
 
 // npx is a .cmd on Windows, which Node only runs through a shell: pass one
@@ -131,6 +131,7 @@ if (listOnly) {
 }
 for (const [, , file] of jobs) mkdirSync(dirname(file), { recursive: true });
 
+ownTempFolder();
 const bundleDir = "out/stills-bundle";
 rmSync(bundleDir, { recursive: true, force: true });
 npx(["remotion", "bundle", `--out-dir=${bundleDir}`], { stdio: ["ignore", "ignore", "inherit"] });

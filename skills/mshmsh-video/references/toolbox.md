@@ -241,7 +241,7 @@ The HeyGen CLI is Linux and macOS only. On Windows, install it inside WSL and ru
 | `scripts/cut-silence.mjs` | The pauses cut out of talking footage, as `<clip>.cuts.json` for `<CutClip>`, its captions moved onto the cut, `--render` for an MP4 |
 | `scripts/cutout.mjs` | A photo's subject on a transparent background (rembg with a free model; needs Python and `rembg`) |
 | `scripts/kokoro-voice.py` | Kokoro through Python (kokoro-onnx, model from GitHub), used by the voice scripts when kokoro-js can't download its model |
-| `scripts/find-browser.mjs` | Lets stills.mjs and render.mjs use an installed Chrome or Edge when Remotion can't download its own browser |
+| `scripts/find-browser.mjs` | Lets stills.mjs and render.mjs use an installed Chrome or Edge when Remotion can't download its own browser, and gives Remotion a temp folder that is deleted when they end |
 | `scripts/sorani/speak_story.py` | Speaks every scene in Sorani with F5-TTS Central Kurdish (or the MMS stand-in) to `out/voice-raw/`; copy it into the project's `tts/` |
 | `scripts/sorani/fetch_ema.py` | Downloads only the EMA weights from a remote PyTorch checkpoint (1.35 GB of 5.4 GB for an F5 voice) |
 | `scripts/heygen-music.mjs` | Search the HeyGen music catalog and download picks (calls the CLI through `wsl` on Windows) |
