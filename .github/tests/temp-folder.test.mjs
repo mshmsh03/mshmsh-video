@@ -1,8 +1,8 @@
 // render.mjs and stills.mjs leave nothing in the temp folder. Remotion makes a folder there for its browser and
-// deletes it once the browser has closed. On Windows the browser's helpers use it for up to a few seconds more, a
-// folder in use can't be deleted, and Remotion gives up at once: 339 of them, 2.5 GB, piled up on one laptop in
+// deletes it once the browser has closed. On Windows the browser's helpers use it a while longer (19 s on a busy
+// laptop), a folder in use can't be deleted, and Remotion gives up at once: 339 of them, 2.5 GB, piled up on one laptop in
 // three days. Nothing is rendered here: a stand-in for Remotion makes such a folder, and a program works in it for
-// two seconds after the stand-in has ended.
+// 12 seconds after the stand-in has ended.
 // Run from the repo root: node --test .github/tests/temp-folder.test.mjs
 
 import assert from "node:assert/strict";
@@ -23,7 +23,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 const closeBrowser = () => {
   const cwd = mkdtempSync(join(tmpdir(), "puppeteer_dev_chrome_profile-"));
-  spawn(process.execPath, ["-e", "setTimeout(() => {}, 2000)"], { cwd, detached: true, stdio: "ignore", windowsHide: true }).unref();
+  spawn(process.execPath, ["-e", "setTimeout(() => {}, 12000)"], { cwd, detached: true, stdio: "ignore", windowsHide: true }).unref();
 };
 `;
 const FILES = {

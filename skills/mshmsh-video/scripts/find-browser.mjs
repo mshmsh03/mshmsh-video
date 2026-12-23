@@ -38,17 +38,18 @@ export const pickBrowser = (explicit) => {
   return found;
 };
 
-// Deletes a folder, trying for up to 10 s: Windows can't delete one in use, and a browser's helpers use its
-// folder for up to a few seconds after it closes. It blocks while it waits, so an exit handler can use it.
+// Deletes a folder, trying until it is gone, for up to a minute: Windows can't delete one in use, and a browser's
+// helpers use its folder a while longer than the browser (19 s on a busy laptop). rmSync can also return without an
+// error while the folder is still there. It blocks while it waits, so an exit handler can use it.
 export const deleteFolder = (dir) => {
-  const until = Date.now() + 10000;
+  const until = Date.now() + 60000;
   for (;;) {
     try {
-      return rmSync(dir, { recursive: true, force: true });
-    } catch (error) {
-      if (Date.now() > until) return console.error(`Could not delete ${dir} (${error.code}).`);
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
-    }
+      rmSync(dir, { recursive: true, force: true });
+    } catch {}
+    if (!existsSync(dir)) return;
+    if (Date.now() > until) return console.error(`Could not delete ${dir}: something still uses it.`);
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
   }
 };
 

@@ -4,7 +4,7 @@
 
 On one Windows laptop this skill's renders, stills and tests had left 25.6 GB there.
 
-- **`render.mjs` and `stills.mjs` left the browser's folder behind.** Remotion deletes it as soon as the browser has closed, but on Windows the browser's helpers use it for up to a few seconds more, a folder in use can't be deleted, and Remotion doesn't wait. 3 of 3 renders and 1 of 8 sets of stills left one. Both scripts now give Remotion a temp folder of its own and delete it when they end, trying for up to 10 s (`ownTempFolder` in `find-browser.mjs`). A project made before this gets the new scripts with `setup-project.mjs --update`.
+- **`render.mjs` and `stills.mjs` left the browser's folder behind.** Remotion deletes it as soon as the browser has closed, but on Windows the browser's helpers use it a while longer (under a second as a rule, 19 s on a busy laptop), a folder in use can't be deleted, and Remotion doesn't wait. 3 of 3 renders and 1 of 8 sets of stills left one. Both scripts now give Remotion a temp folder of its own and delete it when they end, trying until it is gone, for up to a minute (`ownTempFolder` in `find-browser.mjs`). A project made before this gets the new scripts with `setup-project.mjs --update`.
 - **The caption tests left about 320 MB at every run,** 23 GB in all: their bundle, and a webpack cache no run could use, because its name comes from the run's own folder. The cache is off (bundling takes the same 17 to 20 s without it), and the bundle goes in the run's folder, which is deleted at the end.
 - New test `temp-folder.test.mjs`, on Windows only, with a stand-in for Remotion. Both of its checks fail on the old scripts.
 
