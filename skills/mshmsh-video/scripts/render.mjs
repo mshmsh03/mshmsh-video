@@ -25,7 +25,7 @@ import { execFileSync, execSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { pickBrowser } from "./find-browser.mjs";
+import { ownTempFolder, pickBrowser } from "./find-browser.mjs";
 
 // On Windows npx is a .cmd file, and Node only runs those through cmd.exe,
 // where no quoting is safe for every argument. So run npm's own npx script
@@ -95,6 +95,7 @@ if (printOnly) {
   process.exit(0);
 }
 mkdirSync("out", { recursive: true });
+ownTempFolder();
 const started = Date.now();
 // The tests swap in a stand-in renderer through MSHMSH_VIDEO_RENDERER.
 const renderer = process.env.MSHMSH_VIDEO_RENDERER;

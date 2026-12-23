@@ -16,6 +16,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
+import { deleteFolder, ownTempFolder } from "../../skills/mshmsh-video/scripts/find-browser.mjs";
 
 const skill = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "skills", "mshmsh-video");
 const template = join(skill, "assets", "template", "src");
@@ -88,6 +89,7 @@ const prepare = async () => {
     if (r.status !== 0) throw new Error(`npm install in ${scratchRoot} failed: ${r.stderr}`);
   }
   const dir = mkdtempSync(join(scratchRoot, "run-"));
+  process.on("exit", () => deleteFolder(dir));
   cpSync(template, join(dir, "src"), { recursive: true });
   writeFileSync(join(dir, "src", "story", "voice.json"), JSON.stringify(voice));
   // The template's fonts have no Arabic letters; a Sorani project loads IBM Plex Sans Arabic after the heading font.
@@ -97,12 +99,12 @@ const prepare = async () => {
   writeFileSync(join(dir, "src", "theme.ts"), `${theme}\nconst { fontFamily: arabicFont } = loadArabic("normal", { weights: ["500", "700"], subsets: ["arabic"] });\nexport const headingFont = \`\${latinFont}, \${arabicFont}, sans-serif\`;\n`);
   writeFileSync(join(dir, "src", "TestEntry.tsx"), entry);
   const need = createRequire(join(scratchRoot, "package.json"));
-  // Remotion keeps its webpack cache under the working folder's node_modules/.cache: keep it in the scratch
-  // folder, so the next run bundles in seconds rather than minutes.
-  process.chdir(scratchRoot);
+  // For the browsers' folders. The bundle goes in dir. No webpack cache: its name comes from dir's path, so no
+  // run could use another's, and each left 280 MB behind.
+  ownTempFolder();
   const { bundle } = need("@remotion/bundler");
   const renderer = need("@remotion/renderer");
-  const serveUrl = await bundle({ entryPoint: join(dir, "src", "TestEntry.tsx"), webpackOverride: (c) => ({ ...c, resolve: { ...c.resolve, modules: [join(scratchRoot, "node_modules"), "node_modules"] }, resolveLoader: { modules: [join(scratchRoot, "node_modules"), "node_modules"] } }) });
+  const serveUrl = await bundle({ entryPoint: join(dir, "src", "TestEntry.tsx"), outDir: join(dir, "bundle"), enableCaching: false, webpackOverride: (c) => ({ ...c, resolve: { ...c.resolve, modules: [join(scratchRoot, "node_modules"), "node_modules"] }, resolveLoader: { modules: [join(scratchRoot, "node_modules"), "node_modules"] } }) });
   return { dir, serveUrl, renderer };
 };
 const still = async (name, frame, props) => {
@@ -116,9 +118,6 @@ const still = async (name, frame, props) => {
   const raw = spawnSync("ffmpeg", ["-v", "error", "-i", output, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], { maxBuffer: 1 << 28 }).stdout;
   return { w: 1080, h: 1920, data: raw, name, bg: hex(inputProps.bg) };
 };
-test.after(() => {
-  if (stage) stage.then(({ dir }) => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }), () => {});
-});
 
 // --- measuring a still -------------------------------------------------------------------------------
 const at = (img, x, y) => [img.data[(y * img.w + x) * 3], img.data[(y * img.w + x) * 3 + 1], img.data[(y * img.w + x) * 3 + 2]];
